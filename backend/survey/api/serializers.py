@@ -197,6 +197,7 @@ class NpsTrendRowSerializer(ChangeFields):
     window_start = serializers.CharField(help_text="First month pooled into this point.")
     brand = serializers.CharField()
     nps = serializers.FloatField(allow_null=True)
+    moe = serializers.FloatField(allow_null=True, help_text="95% margin of error, ± NPS points.")
     n = serializers.IntegerField()
     low_base = serializers.BooleanField()
 
@@ -209,6 +210,9 @@ class FunnelRowSerializer(serializers.Serializer):
     shown_base = serializers.FloatField(help_text="Effective base, for significance tests.")
     aware_pct = serializers.FloatField()
     considered_pct = serializers.FloatField()
+    considered_moe = serializers.FloatField(
+        allow_null=True, help_text="95% margin of error, ± percentage points."
+    )
     preferred_pct = serializers.FloatField()
 
 
@@ -229,6 +233,9 @@ class FunnelTrendRowSerializer(ChangeFields):
     shown = serializers.IntegerField()
     aware_pct = serializers.FloatField()
     considered_pct = serializers.FloatField()
+    considered_moe = serializers.FloatField(
+        allow_null=True, help_text="95% margin of error, ± percentage points."
+    )
     preferred_pct = serializers.FloatField()
     low_base = serializers.BooleanField()
 
@@ -283,6 +290,9 @@ class BrandPageSerializer(serializers.Serializer):
 
 class GroupValuesSerializer(serializers.Serializer):
     considered_pct = serializers.FloatField()
+    considered_moe = serializers.FloatField(
+        allow_null=True, help_text="95% margin of error, ± percentage points."
+    )
     shown = serializers.IntegerField()
     nps = serializers.FloatField(allow_null=True)
     n = serializers.IntegerField()
@@ -344,7 +354,7 @@ class MeSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField(allow_null=True)
 
 
-SAVED_VIEW_PAGES = ("/", "/brands", "/compare", "/crosstab", "/switching")
+SAVED_VIEW_PAGES = ("/", "/brands", "/compare", "/crosstab", "/switching", "/insights")
 
 
 class SavedViewSerializer(serializers.ModelSerializer):
@@ -548,3 +558,24 @@ class WaveBaseSerializer(serializers.Serializer):
 
 class WavesSerializer(serializers.Serializer):
     data = WaveBaseSerializer(many=True)
+
+
+# --- insights ------------------------------------------------------------------
+
+
+class InsightSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(["change", "trend", "segment"])
+    brand = serializers.CharField()
+    name = serializers.CharField()
+    text = serializers.CharField()
+    size = serializers.FloatField(help_text="Size of the difference, in points.")
+    metric = serializers.CharField(required=False)
+    direction = serializers.CharField(required=False)
+    dimension = serializers.CharField(required=False)
+    segment = serializers.CharField(required=False)
+
+
+class InsightsSerializer(serializers.Serializer):
+    latest = serializers.CharField(allow_null=True)
+    items = InsightSerializer(many=True)
+    meta = EnvelopeMetaSerializer()

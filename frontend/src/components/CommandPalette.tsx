@@ -10,12 +10,14 @@ interface Item {
 
 const PAGES: Item[] = [
   { label: "Dashboard", hint: "Page", to: "/" },
+  { label: "Insights", hint: "Page", to: "/insights" },
   { label: "Brands", hint: "Page", to: "/brands" },
   { label: "Compare two groups", hint: "Page", to: "/compare" },
   { label: "Crosstab", hint: "Page", to: "/crosstab" },
   { label: "Loyalty and switching", hint: "Page", to: "/switching" },
   { label: "Saved views", hint: "Page", to: "/saved" },
   { label: "Data dictionary", hint: "Page", to: "/data" },
+  { label: "Use the API (token and examples)", hint: "Page", to: "/developers" },
   { label: "How it works", hint: "Page", to: "/about" },
 ];
 

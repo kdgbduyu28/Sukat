@@ -41,6 +41,7 @@ export function trendDot(key: string, color: string, theme: ChartTheme) {
 /** Tooltip text for a point: value plus "▲ +4.1 vs 2025-11 (significant)" when it moved for real. */
 export function describePoint(value: unknown, payload: Record<string, unknown>, key: string, unit = ""): string {
   let text = `${value}${unit}`;
+  if (payload[`${key}__moe`] != null) text += ` ±${payload[`${key}__moe`]}`;
   if (payload[`${key}__from`]) text += ` (${payload[`${key}__from`]} to ${payload.wave})`;
   if (payload[`${key}__low`]) text += " (low base)";
   if (payload[`${key}__sig`]) {
@@ -50,12 +51,13 @@ export function describePoint(value: unknown, payload: Record<string, unknown>, 
   return text;
 }
 
-export function SignificanceNote({ show, lowBase }: { show: boolean; lowBase: boolean }) {
-  if (!show && !lowBase) return null;
+export function SignificanceNote({ show, lowBase, band = false }: { show: boolean; lowBase: boolean; band?: boolean }) {
+  if (!show && !lowBase && !band) return null;
   return (
     <p className="muted mt-1 text-xs">
       {show && "Ringed arrows: a change from the previous point that's statistically significant (95%). "}
-      {lowBase && "Hollow dots: fewer than 50 respondents, so indicative only."}
+      {lowBase && "Hollow dots: fewer than 50 respondents, so indicative only. "}
+      {band && "Shading: the 95% margin of error."}
     </p>
   );
 }

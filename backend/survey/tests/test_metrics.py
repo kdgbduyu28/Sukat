@@ -391,10 +391,42 @@ def test_rolling_three_month_windows():
 def test_rolling_nps_raw_equals_summary_and_counts_people_once():
     f = MetricFilters(rolling=3)
     raw, summary = nps_trend(f, ("velora",), "raw"), nps_trend(f, ("velora",), "summary")
-    assert [(p["wave"], p["nps"]) for p in raw.data] == [(p["wave"], p["nps"]) for p in summary.data]
+    points = [(p["wave"], p["nps"], p["moe"]) for p in raw.data]
+    assert points == [(p["wave"], p["nps"], p["moe"]) for p in summary.data]
     monthly = nps_trend(MetricFilters(), ("velora",))
     assert raw.n == monthly.n
 
 
 def _month(label: str) -> date:
     return date(int(label[:4]), int(label[5:]), 1)
+
+
+def test_margins_of_error():
+    from survey.stats import nps_moe, proportion_moe
+
+    assert proportion_moe(50, 100) == 9.8  # the classic ±10 points on 100 people
+    assert proportion_moe(500, 1000) == 3.1
+    assert proportion_moe(0, 0) is None
+    assert nps_moe(30, 30, 100) == round(100 * 1.96 * (0.6 / 100) ** 0.5, 1)
+    row = funnel(MetricFilters()).data[0]
+    assert 0 < row["considered_moe"] < 10
+    # Weighting shrinks the effective base, so the margin can only widen.
+    weighted_rows = funnel(MetricFilters(weighted=True)).data
+    weighted = next(r for r in weighted_rows if r["brand"] == row["brand"])
+    assert weighted["considered_moe"] >= row["considered_moe"] - 0.1
+
+
+def test_insights_are_all_significant_findings():
+    from survey.insights import insights
+
+    result = insights(MetricFilters())
+    assert result["latest"] == "2026-11"
+    kinds = {item["kind"] for item in result["items"]}
+    assert kinds <= {"change", "trend", "segment"}
+    # The seed halves one brand's consideration partway through, so the
+    # first-three against last-three months comparison must find it.
+    assert any(i["kind"] == "trend" and i["brand"] == "velora" and i["direction"] == "down"
+               for i in result["items"])
+    segments = [i for i in result["items"] if i["kind"] == "segment"]
+    assert len({i["brand"] for i in segments}) == len(segments)  # one per brand
+    assert all(i["size"] > 0 for i in result["items"])

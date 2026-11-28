@@ -9,6 +9,7 @@ import { SaveViewButton } from "./SaveViewButton";
 
 const NAV = [
   { to: "/", label: "Dashboard", match: (path: string) => path === "/" },
+  { to: "/insights", label: "Insights", match: (path: string) => path === "/insights" },
   { to: "/brands", label: "Brands", match: (path: string) => path.startsWith("/brands") },
   { to: "/compare", label: "Compare", match: (path: string) => path === "/compare" },
   { to: "/crosstab", label: "Crosstab", match: (path: string) => path === "/crosstab" },
@@ -30,7 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         filters.set(key, value);
       }
     }
-    const query = to === "/compare" || to === "/saved" || to === "/data" ? "" : filters.toString();
+    const query = ["/compare", "/saved", "/data", "/developers"].includes(to) ? "" : filters.toString();
     return query ? `${to}?${query}` : to;
   };
 
@@ -45,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </a>
         <PaletteButton />
-        {path !== "/saved" && path !== "/data" && <SaveViewButton />}
+        {!["/saved", "/data", "/developers"].includes(path) && <SaveViewButton />}
         <NotificationBell />
         <button
           type="button"
@@ -93,7 +94,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <footer className="muted pb-4 pt-2 text-center text-xs print:hidden">
         All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.{" "}
         <a {...linkProps("/about")} className="link">How it works</a> ·{" "}
-        <a {...linkProps("/data")} className="link">Data dictionary</a>
+        <a {...linkProps("/data")} className="link">Data dictionary</a> ·{" "}
+        <a {...linkProps("/developers")} className="link">Use the API</a>
       </footer>
     </div>
   );

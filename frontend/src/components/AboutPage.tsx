@@ -56,6 +56,19 @@ export function AboutPage() {
         </p>
       </Section>
 
+      <Section title="Margins of error and insights">
+        <p>
+          Each trend point carries its <b>95% margin of error</b>, shaded on the brand charts: on 1,000 people a 50%
+          result is really 47–53%. Weighted results use the effective base, so their margins are wider, as they should
+          be.
+        </p>
+        <p>
+          The <b>Insights</b> page writes the findings out as sentences: this month's significant moves, the first
+          three months against the last three, and the group where each brand is strongest. Each passed the same 95%
+          test, so an empty list means nothing real changed.
+        </p>
+      </Section>
+
       <Section title="Weighting">
         <p>
           Like most online panels, the sample has too many young people. With <b>Weighted to UK</b> on, each respondent

@@ -9,6 +9,8 @@ import { BrandsPage } from "./components/BrandsPage";
 import { ComparePage } from "./components/ComparePage";
 import { CrosstabPage } from "./components/CrosstabPage";
 import { DataPage } from "./components/DataPage";
+import { DevelopersPage } from "./components/DevelopersPage";
+import { InsightsPage } from "./components/InsightsPage";
 import { Dashboard } from "./components/Dashboard";
 import { Login } from "./components/Login";
 import { SavedPage } from "./components/SavedPage";
@@ -31,7 +33,9 @@ function Pages() {
   if (brand) return <BrandPage key={brand[1]} meta={meta.data} slug={brand[1]} />;
   if (path === "/compare") return <ComparePage meta={meta.data} />;
   if (path === "/crosstab") return <CrosstabPage meta={meta.data} />;
+  if (path === "/insights") return <InsightsPage meta={meta.data} />;
   if (path === "/switching") return <SwitchingPage meta={meta.data} />;
+  if (path === "/developers") return <DevelopersPage />;
   if (path === "/data") return <DataPage meta={meta.data} />;
   if (path === "/saved") return <SavedPage />;
   return (

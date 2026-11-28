@@ -68,3 +68,25 @@ def is_significant(z: float | None, n1: int, n2: int) -> bool:
     if z is None or n1 < LOW_BASE_THRESHOLD or n2 < LOW_BASE_THRESHOLD:
         return False
     return abs(z) >= Z_95
+
+
+# --- margins of error ---------------------------------------------------------
+#
+# How far the true value could plausibly be from the one measured: the
+# result ± this covers the true value 95 times out of 100. Bases here are
+# effective bases, so weighting widens the margin as it should.
+
+
+def proportion_moe(hits: float, base: float) -> float | None:
+    """95% margin of error, in percentage points, for hits out of base."""
+    if base <= 0:
+        return None
+    p = hits / base
+    return round(100 * Z_95 * math.sqrt(p * (1 - p) / base), 1)
+
+
+def nps_moe(promoters: float, detractors: float, base: float) -> float | None:
+    """95% margin of error, in NPS points (the -100..+100 scale)."""
+    if base <= 0:
+        return None
+    return round(100 * Z_95 * math.sqrt(_nps_variance(promoters, detractors, base) / base), 1)

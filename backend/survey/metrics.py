@@ -36,7 +36,14 @@ from django.db.models import Count, F, Q, QuerySet, Sum
 
 from .choices import AgeBand, FuelType, Gender, Region
 from .models import Brand, BrandRating, RatingSummary, Respondent, RespondentSummary, Wave
-from .stats import LOW_BASE_THRESHOLD, is_significant, nps_z, proportion_z
+from .stats import (
+    LOW_BASE_THRESHOLD,
+    is_significant,
+    nps_moe,
+    nps_z,
+    proportion_moe,
+    proportion_z,
+)
 from .weighting import effective_base
 
 Source = Literal["raw", "summary"]
@@ -322,6 +329,7 @@ def nps_trend(
                 "window_start": window.start,
                 "brand": brand,
                 "nps": counts.nps,
+                "moe": nps_moe(counts.promoters, counts.detractors, counts.base),
                 "n": counts.n,
                 # Each point is one brand in one month, often far fewer people
                 # than the whole chart, so every point carries its own warning.
@@ -422,6 +430,7 @@ def funnel(f: MetricFilters, source: RequestedSource = "auto") -> Result:
                 "shown_base": _round(c.base),
                 "aware_pct": _pct(c.aware, c.base),
                 "considered_pct": _pct(c.considered, c.base),
+                "considered_moe": proportion_moe(c.considered, c.base),
                 "preferred_pct": _pct(c.preferred, c.base),
             }
         )
@@ -536,6 +545,7 @@ def funnel_trend(f: MetricFilters, brand: str, source: RequestedSource = "auto")
             "shown": c.shown,
             "aware_pct": _pct(c.aware, c.base),
             "considered_pct": _pct(c.considered, c.base),
+            "considered_moe": proportion_moe(c.considered, c.base),
             "preferred_pct": _pct(c.preferred, c.base),
             "low_base": is_low_base(c.shown),
             "change": None,

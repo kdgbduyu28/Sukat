@@ -1,4 +1,4 @@
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useChartTheme } from "../chartTheme";
 import type { Annotation, FunnelTrendRow } from "../types";
 import { noteLines } from "./noteLines";
@@ -20,6 +20,9 @@ export function FunnelTrendChart({ rows, notes }: { rows: FunnelTrendRow[]; note
     considered_pct__vs: row.vs_wave,
     aware_pct__low: row.low_base,
     considered_pct__low: row.low_base,
+    considered_pct__moe: row.considered_moe ?? undefined,
+    considered_band:
+      row.considered_moe != null ? [row.considered_pct - row.considered_moe, row.considered_pct + row.considered_moe] : undefined,
     preferred_pct__low: row.low_base,
     ...(row.window_start && row.window_start !== row.wave
       ? { aware_pct__from: row.window_start, considered_pct__from: row.window_start, preferred_pct__from: row.window_start }
@@ -28,7 +31,7 @@ export function FunnelTrendChart({ rows, notes }: { rows: FunnelTrendRow[]; note
   return (
     <>
       <ResponsiveContainer width="100%" height={280}>
-        <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
+        <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
           <CartesianGrid stroke={theme.grid} vertical={false} />
           <XAxis dataKey="wave" {...theme.axisProps} minTickGap={24} />
           <YAxis {...theme.axisProps} domain={[0, 100]} unit="%" width={48} />
@@ -41,6 +44,16 @@ export function FunnelTrendChart({ rows, notes }: { rows: FunnelTrendRow[]; note
           />
           {noteLines(notes, rows.map((r) => r.wave), theme)}
           <Legend wrapperStyle={{ fontSize: 12 }} />
+          <Area
+            dataKey="considered_band"
+            stroke="none"
+            fill={theme.funnel.considered}
+            fillOpacity={0.12}
+            isAnimationActive={false}
+            legendType="none"
+            tooltipType="none"
+            activeDot={false}
+          />
           {STAGES.map((stage) => (
             <Line
               key={stage.key}
@@ -53,9 +66,9 @@ export function FunnelTrendChart({ rows, notes }: { rows: FunnelTrendRow[]; note
               isAnimationActive={false}
             />
           ))}
-        </LineChart>
+        </ComposedChart>
       </ResponsiveContainer>
-      <SignificanceNote show={rows.some((r) => r.significant)} lowBase={rows.some((r) => r.low_base)} />
+      <SignificanceNote show={rows.some((r) => r.significant)} lowBase={rows.some((r) => r.low_base)} band={rows.some((r) => r.considered_moe != null)} />
     </>
   );
 }

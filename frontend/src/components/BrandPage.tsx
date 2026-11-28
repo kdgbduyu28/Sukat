@@ -116,8 +116,8 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
           error={page.error}
           table={
             data && {
-              columns: ["Wave", "Shown", "Aware %", "Consider %", "Prefer %", "Change (pts)", "Significant"],
-              rows: data.funnel_trend.data.map((r) => [r.wave, r.shown, r.aware_pct, r.considered_pct, r.preferred_pct, r.change ?? null, r.significant ? "yes" : ""]),
+              columns: ["Wave", "Shown", "Aware %", "Consider %", "Consider ± (pts)", "Prefer %", "Change (pts)", "Significant"],
+              rows: data.funnel_trend.data.map((r) => [r.wave, r.shown, r.aware_pct, r.considered_pct, r.considered_moe ?? null, r.preferred_pct, r.change ?? null, r.significant ? "yes" : ""]),
             }
           }
         >
@@ -143,8 +143,8 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
           error={page.error}
           table={
             data && {
-              columns: ["Wave", "NPS", "n", "Change", "Significant"],
-              rows: data.nps_trend.data.map((r) => [r.wave, r.nps, r.n, r.change ?? null, r.significant ? "yes" : ""]),
+              columns: ["Wave", "NPS", "±", "n", "Change", "Significant"],
+              rows: data.nps_trend.data.map((r) => [r.wave, r.nps, r.moe ?? null, r.n, r.change ?? null, r.significant ? "yes" : ""]),
             }
           }
         >
@@ -156,6 +156,7 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
                 colors={{ [slug]: theme.series[0], [rival]: theme.series[1] }}
                 brandName={(s) => (s === slug ? name : meta.brands.find((b) => b.slug === s)?.name ?? s)}
                 notes={notes}
+                band
               />
             ) : (
               <Empty />

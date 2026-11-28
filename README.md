@@ -54,6 +54,12 @@ The brands are invented and no respondent is a real person.
   windows share respondents.
 - **Rival on the brand chart:** put another brand's NPS line next to this one.
 - **Quick jump:** Ctrl/⌘ K (or /) goes to any page, brand or saved view.
+- **Insights:** the findings a researcher would lead with, written as
+  sentences (this month's significant moves, the first three months against
+  the last three, and each brand's strongest segment), each linking to its chart.
+- **Margins of error:** every trend point carries its 95% margin (from the
+  effective base when weighted), shaded on the brand charts.
+- **Use the API:** a page with your token and copy-paste `curl` examples.
 - **Notes on months:** pin "price rise announced" to a month and it shows as
   a numbered line on that brand's trend charts (or on every brand's).
 - **Data dictionary:** every question and code, and each month's sample

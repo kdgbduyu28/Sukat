@@ -533,3 +533,10 @@ def test_annotation_validation(payload, field):
     response = _visitor().post("/api/annotations/", payload, format="json")
     assert response.status_code == 400
     assert field in response.json()
+
+
+def test_insights_endpoint(client):
+    body = client.get("/api/insights/").json()
+    assert body["items"] and body["meta"]["n"] == SESSION_RESPONDENTS
+    assert all(item["text"].endswith(".") for item in body["items"])
+    assert client.get("/api/insights/?region=nowhere").status_code == 400

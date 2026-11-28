@@ -52,6 +52,7 @@ export interface Change {
 export interface NpsTrendRow extends Change {
   wave: string;
   window_start?: string; // first month pooled into the point (= wave unless rolling)
+  moe?: number | null; // 95% margin of error, ± NPS points
   brand: string;
   nps: number | null;
   n: number;
@@ -106,6 +107,7 @@ export interface BrandNpsRow {
 export interface FunnelTrendRow extends Change {
   wave: string;
   window_start?: string;
+  considered_moe?: number | null; // ± percentage points
   shown: number;
   aware_pct: number;
   considered_pct: number;
@@ -272,4 +274,22 @@ export interface WaveBase {
   ratings: number;
   effective_base: number;
   efficiency_pct: number;
+}
+
+export interface Insight {
+  kind: "change" | "trend" | "segment";
+  brand: string;
+  name: string;
+  text: string;
+  size: number; // points
+  metric?: "consideration" | "nps";
+  direction?: "up" | "down";
+  dimension?: string;
+  segment?: string;
+}
+
+export interface Insights {
+  latest: string | null;
+  items: Insight[];
+  meta: EnvelopeMeta;
 }

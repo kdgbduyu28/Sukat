@@ -33,11 +33,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .. import metrics
+from ..insights import insights
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..alerts import check_latest_for
 from ..models import Annotation, Brand, Notification, SavedView, Wave, WatchedBrand
 from .caching import cached_response
 from .serializers import (
+    InsightsSerializer,
     AnnotationSerializer,
     SwitchingSerializer,
     WavesSerializer,
@@ -612,3 +614,18 @@ class WavesView(APIView):
 
     def get(self, request):
         return cached_response(request, lambda: {"data": metrics.wave_bases()})
+
+
+@extend_schema(parameters=[MetricFilterSerializer], responses=InsightsSerializer)
+class InsightsView(APIView):
+    """Significant changes, trends and segment strengths, written as sentences."""
+
+    def get(self, request):
+        filters, source = _filters(request.query_params)
+
+        def compute():
+            result, query_ms = _timed(lambda: insights(filters, source))
+            meta = _plain_meta(result.pop("n"), result.pop("source"), query_ms, filters.weighted)
+            return {**result, "meta": meta}
+
+        return cached_response(request, compute)
