@@ -2,7 +2,13 @@
 
 from django.db.models import Count, Q, Sum
 
-from survey.models import BrandRating, RatingSummary, Respondent, RespondentSummary
+from survey.models import (
+    BrandRating,
+    RatingSummary,
+    Respondent,
+    RespondentSummary,
+    SwitchingSummary,
+)
 from survey.seed import seed_database
 from survey.summaries import rebuild_summaries
 
@@ -41,6 +47,7 @@ def test_rebuild_reports_row_counts(db):
     assert counts == {
         "respondent_summary": RespondentSummary.objects.count(),
         "rating_summary": RatingSummary.objects.count(),
+        "switching_summary": SwitchingSummary.objects.count(),
     }
     assert counts["respondent_summary"] > 0
 

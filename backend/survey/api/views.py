@@ -40,9 +40,6 @@ from ..system import status as system_status
 from ..verbatims import verbatims
 from .caching import cached_response
 from .serializers import (
-    SystemSerializer,
-    SampleSizeParams,
-    SampleSizeSerializer,
     AnnotationSerializer,
     AudienceSerializer,
     BrandNpsRowSerializer,
@@ -66,10 +63,13 @@ from .serializers import (
     RespondentSerializer,
     SampleBalanceParams,
     SampleBalanceSerializer,
+    SampleSizeParams,
+    SampleSizeSerializer,
     SavedViewSerializer,
     ShareTrendParams,
     ShareTrendRowSerializer,
     SwitchingSerializer,
+    SystemSerializer,
     VerbatimParams,
     VerbatimsSerializer,
     WatchlistSerializer,

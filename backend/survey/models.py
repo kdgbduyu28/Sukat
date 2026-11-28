@@ -186,6 +186,9 @@ class SwitchingSummary(models.Model):
             )
         ]
 
+    def __str__(self):
+        return f"{self.wave}: {self.current_brand} drivers rating {self.rated_brand}"
+
 
 class SummaryBuild(models.Model):
     """One row per summary rebuild.
