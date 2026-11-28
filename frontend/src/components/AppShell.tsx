@@ -1,0 +1,87 @@
+import type { ReactNode } from "react";
+import { API_BASE } from "../api";
+import { useAuth } from "../auth";
+import { linkProps, useLocation } from "../router";
+import { toggleTheme, useDark } from "../theme";
+
+const NAV = [
+  { to: "/", label: "Dashboard", match: (path: string) => path === "/" },
+  { to: "/brands", label: "Brands", match: (path: string) => path.startsWith("/brands") },
+  { to: "/compare", label: "Compare", match: (path: string) => path === "/compare" },
+];
+
+/** Header, navigation and page frame shared by every signed-in page. */
+export function AppShell({ children }: { children: ReactNode }) {
+  const { logout } = useAuth();
+  const { path, params } = useLocation();
+  const dark = useDark();
+  // Carry the filters between pages, so "Brands" shows the same people.
+  const keep = (to: string) => {
+    const filters = new URLSearchParams();
+    for (const [key, value] of params) {
+      if (["wave_from", "wave_to", "age_band", "gender", "region", "fuel_type", "current_brand"].includes(key)) {
+        filters.set(key, value);
+      }
+    }
+    const query = to === "/compare" ? "" : filters.toString();
+    return query ? `${to}?${query}` : to;
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-4">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a {...linkProps("/")} className="mr-auto flex items-center gap-2">
+          <img src="/favicon.svg" alt="" className="h-7 w-7" />
+          <span>
+            <span className="block text-lg font-semibold leading-tight">Sukat</span>
+            <span className="muted block text-xs">UK car-buyer survey · sample data</span>
+          </span>
+        </a>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="muted rounded p-1.5 hover:bg-slate-200/60 dark:hover:bg-zinc-800 sm:order-last"
+          aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+          title={dark ? "Light mode" : "Dark mode"}
+        >
+          {dark ? "☀︎" : "☾"}
+        </button>
+        <nav className="order-last flex w-full gap-1 overflow-x-auto text-sm sm:order-none sm:w-auto">
+          {NAV.map((item) => (
+            <a
+              key={item.to}
+              {...linkProps(keep(item.to))}
+              aria-current={item.match(path) ? "page" : undefined}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 ${
+                item.match(path)
+                  ? "bg-indigo-600 text-white dark:bg-indigo-500"
+                  : "text-slate-600 hover:bg-slate-200/60 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              }`}
+            >
+              {item.label}
+            </a>
+          ))}
+          <a
+            href={`${API_BASE}/api/docs/`}
+            target="_blank"
+            rel="noreferrer"
+            className="whitespace-nowrap rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-200/60 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            API docs ↗
+          </a>
+          <button
+            type="button"
+            onClick={logout}
+            className="whitespace-nowrap rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-200/60 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            Sign out
+          </button>
+        </nav>
+      </header>
+      {children}
+      <footer className="muted pb-4 pt-2 text-center text-xs">
+        All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.
+      </footer>
+    </div>
+  );
+}

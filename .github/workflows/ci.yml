@@ -1,0 +1,63 @@
+# Runs on every push and pull request: lint + tests for the API, and
+# tests + typecheck + build for the dashboard.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      # A real Postgres for the tests (they use COPY, check constraints, etc.).
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: sukat
+          POSTGRES_PASSWORD: sukat
+          POSTGRES_DB: sukat
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sukat"
+          --health-interval 2s
+          --health-retries 20
+    env:
+      SUKAT_DB_PORT: "5432"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --python 3.12
+      - name: Lint
+        run: uv run ruff check .
+      - name: Migrations are up to date
+        run: uv run python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: uv run pytest
+      - name: API schema is valid
+        run: uv run python manage.py spectacular --validate --fail-on-warn > /dev/null
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Typecheck
+        run: npx tsc -b --noEmit
+      - name: Build
+        run: npm run build

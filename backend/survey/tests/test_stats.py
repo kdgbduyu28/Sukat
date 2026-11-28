@@ -1,0 +1,48 @@
+import pytest
+
+from survey.stats import is_significant, nps_z, proportion_z
+
+
+def test_proportion_z_known_value():
+    # 50% of 100 vs 30% of 100: pooled p = 0.4, se = sqrt(0.4*0.6*(2/100)) ≈ 0.0693
+    assert proportion_z(50, 100, 30, 100) == pytest.approx(2.887, abs=0.01)
+
+
+def test_proportion_z_equal_is_zero():
+    assert proportion_z(40, 200, 40, 200) == 0
+
+
+def test_proportion_z_empty_side_is_none():
+    assert proportion_z(0, 0, 10, 100) is None
+
+
+def test_proportion_z_everyone_or_no_one_is_none():
+    # Both sides 100%: no variance, so no test is possible.
+    assert proportion_z(10, 10, 20, 20) is None
+
+
+def test_nps_z_equal_is_zero():
+    assert nps_z(30, 20, 100, 60, 40, 200) == 0
+
+
+def test_nps_z_direction():
+    # NPS +40 vs NPS -20 on 200 people each: clearly different, positive z.
+    z = nps_z(100, 20, 200, 40, 80, 200)
+    assert z is not None and z > 1.96
+
+
+def test_nps_z_empty_side_is_none():
+    assert nps_z(0, 0, 0, 10, 5, 50) is None
+
+
+@pytest.mark.parametrize(
+    ("z", "n1", "n2", "expected"),
+    [
+        (2.5, 40, 500, False),  # low base on one side: never flagged
+        (-2.0, 60, 60, True),
+        (1.95, 1000, 1000, False),
+        (None, 1000, 1000, False),
+    ],
+)
+def test_is_significant(z, n1, n2, expected):
+    assert is_significant(z, n1, n2) is expected

@@ -1,0 +1,21 @@
+# Fallback Postgres for machines without Postgres.app.
+#   docker compose up -d
+# Same port and login as scripts/pg.sh, so nothing else changes.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: sukat
+      POSTGRES_PASSWORD: sukat
+      POSTGRES_DB: sukat
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql  # Postgres 18 images keep data in a versioned subfolder
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sukat -d sukat"]
+      interval: 2s
+      retries: 20
+
+volumes:
+  pgdata:

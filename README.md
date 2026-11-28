@@ -1,0 +1,120 @@
+# Sukat
+
+**Survey insights for UK car buyers: a Django REST Framework API over Postgres,
+with a React + TypeScript dashboard.**
+
+**Live demo: https://sukat.pages.dev** (one click, no sign-up) ·
+**API docs: https://sukat-api.onrender.com/api/docs/**
+
+Sukat (Filipino for "measure") turns a large table of survey responses into
+filterable dashboards: brand funnels, NPS trends, segment comparisons. It shows
+which differences are real and which are noise. **All data is generated.**
+The brands are invented and no respondent is a real person.
+
+## What it does
+
+- **Dashboard:** NPS by month, awareness → consideration → preference funnels
+  and breakdowns by age, gender, region and fuel type. Filter by survey month,
+  profile and the brand people drive.
+- **Brand pages:** a brand's funnel and NPS over time, who drives it compared
+  with the whole market, and a list of what changed.
+- **Compare two groups:** for example under-35s against over-55s, or EV
+  against petrol drivers. Every brand's consideration and NPS appear side by
+  side.
+- **Significance flags:** a change or difference is marked only when it passes
+  a two-sided z test at 95% with at least 50 people on each side
+  (two-proportion test for percentages; a variance-based test for NPS). That's
+  how research tools avoid reporting noise.
+- **Base sizes everywhere:** every number carries the count of respondents
+  behind it, and results on fewer than 50 are flagged as indicative only.
+- **Shareable views:** the page, filters and panel settings all live in the
+  URL.
+- **CSV export:** from any chart, and up to 10,000 respondents streamed from
+  the API.
+- **Phones and dark mode.**
+
+## Built for speed on big tables
+
+Locally the dataset is **1M respondents and 10M brand ratings** across 24
+monthly waves; the live demo runs 100k respondents to fit a free database.
+
+Dashboards read **pre-aggregated summary tables** rebuilt after each data load,
+and fall back to the raw tables only when a summary can't answer (and say so).
+On the 1M dataset the brand funnel takes 44 ms instead of 707 ms, and
+consideration by age 7 ms instead of 438 ms. An "Under the hood" strip on the
+dashboard shows which tables answered and how long each query took, and a
+switch forces the raw tables for comparison.
+Measurements and query plans: [docs/performance.md](docs/performance.md).
+
+## Architecture
+
+```
+React + TypeScript (Vite)          Django + DRF                    Postgres
+Cloudflare Pages                   Render (Gunicorn)               Neon
+┌──────────────────────┐  HTTPS   ┌─────────────────────────┐     ┌──────────────────────────┐
+│ Dashboard · Brands   │ ───────▶ │ Serializers validate    │     │ survey_respondent        │
+│ Compare · CSV        │  token   │   every filter (400s)   │     │ survey_brandrating       │
+│ URL = shareable view │ ◀─────── │ metrics.py: raw OR      │ ──▶ │                          │
+│ React Query cache    │   JSON   │   summary tables        │     │ respondentsummary        │
+└──────────────────────┘          │ stats.py: z tests       │     │ ratingsummary            │
+                                  │ Per-IP rate limits      │     └──────────────────────────┘
+                                  └─────────────────────────┘        rebuilt after each load
+```
+
+- **Backend:** Django 5.2, Django REST Framework, drf-spectacular (OpenAPI +
+  Swagger UI), psycopg 3, WhiteNoise, Gunicorn. The data is bulk-loaded with
+  Postgres `COPY`, summaries are built with `INSERT … SELECT … GROUP BY`, and
+  the respondents list uses cursor pagination.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind, TanStack Query,
+  Recharts. Routing is a small `pushState` router with all state in the URL.
+- **Quality:** 120 backend tests (pytest-django; including tests proving the
+  summary and raw tables give identical numbers), frontend tests (Vitest +
+  Testing Library), ruff, and GitHub Actions CI with a real Postgres service.
+
+## Run it locally
+
+Needs Postgres.app (or Docker), [uv](https://docs.astral.sh/uv/) and Node 22.
+
+```bash
+make db-init        # create + start a local Postgres on port 5434
+make seed           # 1M respondents (~3 min, ~1.4 GB); or make seed-demo (100k) / seed-small (20k)
+make api            # Django on http://localhost:8000
+make web            # dashboard on http://localhost:5173 (another terminal)
+```
+
+Click **Try the demo**, or sign in as `demo` / `sukat-demo`. No Postgres.app?
+Run `docker compose up -d` instead of `make db-init` (same port and login).
+
+```bash
+make test           # backend (pytest) + frontend (vitest)
+make lint           # ruff + TypeScript typecheck
+make bench          # time each metric on raw vs summary tables
+```
+
+## Deploy (all free tiers, no card)
+
+1. **Neon:** create a project and copy its connection string. Load the demo
+   data from your machine:
+   `cd backend && DATABASE_URL='postgres://…' uv run python manage.py migrate && DATABASE_URL='postgres://…' uv run python manage.py seed_survey --respondents 100000`
+2. **Render:** New → Blueprint → this repo ([render.yaml](render.yaml)).
+   Paste the Neon string as `DATABASE_URL`.
+3. **Cloudflare Pages:**
+   `SUKAT_API_URL=https://sukat-api.onrender.com ./scripts/deploy-web.sh`
+4. **Keep-awake:** set the repository variable `SUKAT_API_URL`, and
+   [keep-awake.yml](.github/workflows/keep-awake.yml) pings the API's health
+   URL every 10 minutes. That URL never touches the database, so Neon still
+   sleeps when nobody is around.
+
+## Where to look
+
+| | |
+|---|---|
+| `backend/survey/models.py` | Data model, constraints, summary tables |
+| `backend/survey/seed.py` | Data generator: trends, brand appeal, `COPY` bulk load |
+| `backend/survey/summaries.py` | Summary rebuild in plain SQL |
+| `backend/survey/metrics.py` | Every number on the dashboard, from either source |
+| `backend/survey/stats.py` | Significance tests |
+| `backend/survey/api/` | Serializers, views, URLs, rate limits |
+| `frontend/src/router.ts`, `filters.ts` | URL state |
+| `frontend/src/components/` | Pages and charts |
+| `docs/performance.md` | Measured timings and query plans |

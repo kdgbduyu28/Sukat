@@ -1,0 +1,37 @@
+[project]
+name = "sukat"
+version = "0.1.0"
+description = "UK car-buyer survey insights: Django REST Framework API over Postgres (sample data)."
+requires-python = ">=3.12"
+dependencies = [
+    "dj-database-url>=3.1.2",
+    "django>=5.2,<6",
+    "django-cors-headers>=4.9.0",
+    "djangorestframework>=3.16",
+    "drf-spectacular[sidecar]>=0.28",
+    "gunicorn>=27.0.1",
+    "psycopg[binary]>=3.2",
+    "whitenoise>=6.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+    "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+addopts = "-q"
+# collectstatic only runs on deploy; WhiteNoise warns that its folder is missing.
+filterwarnings = ["ignore:No directory at:UserWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]

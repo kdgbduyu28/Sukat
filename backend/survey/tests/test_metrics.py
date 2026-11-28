@@ -1,0 +1,250 @@
+from datetime import date
+
+import pytest
+
+from survey.metrics import (
+    MetricFilters,
+    SourceUnavailable,
+    base_size,
+    brand_nps,
+    breakdown,
+    compare,
+    driver_profile,
+    funnel,
+    funnel_trend,
+    nps_score,
+    nps_trend,
+    resolve_source,
+)
+from survey.tests.conftest import SESSION_RESPONDENTS
+
+pytestmark = pytest.mark.django_db
+
+# Filter sets that both raw and summary tables can answer.
+SHARED_FILTERS = [
+    MetricFilters(),
+    MetricFilters(wave_from=date(2025, 6, 1), wave_to=date(2026, 3, 1)),
+    MetricFilters(age_bands=("18-24", "25-34"), regions=("london",)),
+    MetricFilters(fuel_types=("electric",)),
+    MetricFilters(genders=("female",), wave_from=date(2026, 1, 1)),
+]
+# Respondent-based metrics can also filter by the brand people drive.
+RESPONDENT_FILTERS = [*SHARED_FILTERS, MetricFilters(current_brands=("arden", "velora"))]
+
+
+@pytest.mark.parametrize("f", RESPONDENT_FILTERS)
+def test_nps_trend_raw_equals_summary(f):
+    raw, summary = nps_trend(f, source="raw"), nps_trend(f, source="summary")
+    assert (raw.source, summary.source) == ("raw", "summary")
+    assert raw.data == summary.data
+    assert raw.n == summary.n
+
+
+@pytest.mark.parametrize("f", SHARED_FILTERS)
+def test_funnel_raw_equals_summary(f):
+    raw, summary = funnel(f, source="raw"), funnel(f, source="summary")
+    assert raw.data == summary.data
+    assert raw.n == summary.n
+
+
+@pytest.mark.parametrize("f", RESPONDENT_FILTERS)
+def test_breakdown_nps_raw_equals_summary(f):
+    raw = breakdown(f, metric="nps", by="region", source="raw")
+    summary = breakdown(f, metric="nps", by="region", source="summary")
+    assert raw.data == summary.data
+
+
+@pytest.mark.parametrize("f", SHARED_FILTERS)
+def test_breakdown_consideration_raw_equals_summary(f):
+    kwargs = {"metric": "consideration", "by": "age_band", "brand": "velora"}
+    raw = breakdown(f, source="raw", **kwargs)
+    summary = breakdown(f, source="summary", **kwargs)
+    assert raw.data == summary.data
+
+
+def test_auto_prefers_summary():
+    assert funnel(MetricFilters()).source == "summary"
+    assert nps_trend(MetricFilters(current_brands=("velora",))).source == "summary"
+
+
+def test_current_brand_forces_raw_for_funnel():
+    f = MetricFilters(current_brands=("velora",))
+    assert funnel(f).source == "raw"
+    with pytest.raises(SourceUnavailable):
+        funnel(f, source="summary")
+
+
+def test_resolve_source_rules():
+    plain, owners = MetricFilters(), MetricFilters(current_brands=("velora",))
+    assert resolve_source("auto", plain, uses_ratings=True) == "summary"
+    assert resolve_source("raw", plain, uses_ratings=False) == "raw"
+    assert resolve_source("auto", owners, uses_ratings=False) == "summary"
+    assert resolve_source("auto", owners, uses_ratings=True) == "raw"
+
+
+def test_base_size_counts_respondents():
+    assert base_size(MetricFilters()).n == SESSION_RESPONDENTS
+    assert base_size(MetricFilters(), source="raw").n == SESSION_RESPONDENTS
+
+
+def test_nps_trend_defaults_to_top_five_brands():
+    brands = {row["brand"] for row in nps_trend(MetricFilters()).data}
+    assert len(brands) == 5
+
+
+def test_funnel_shape():
+    result = funnel(MetricFilters())
+    assert result.n == SESSION_RESPONDENTS
+    first = result.data[0]
+    assert set(first) == {
+        "brand", "name", "shown", "considered", "aware_pct", "considered_pct", "preferred_pct",
+    }
+    considered = [row["considered_pct"] for row in result.data]
+    assert considered == sorted(considered, reverse=True)
+
+
+def test_breakdown_lists_every_segment_in_order():
+    result = breakdown(MetricFilters(), metric="nps", by="age_band")
+    assert [row["segment"] for row in result.data] == [
+        "18-24", "25-34", "35-44", "45-54", "55-64", "65+",
+    ]
+    assert result.n == SESSION_RESPONDENTS
+
+
+def test_empty_filters_no_crash():
+    nobody = MetricFilters(wave_from=date(2030, 1, 1))
+    assert nps_trend(nobody).data == []
+    assert nps_trend(nobody).n == 0
+    assert funnel(nobody).data == []
+    assert funnel(nobody).n == 0
+    segments = breakdown(nobody, metric="nps", by="gender").data
+    assert all(row["n"] == 0 and row["value"] is None and row["low_base"] for row in segments)
+    assert base_size(nobody).n == 0
+
+
+def test_nps_formula():
+    # 1 promoter, 1 passive, 1 detractor: 33.3% - 33.3% = 0.
+    assert nps_score(promoters=1, detractors=1, n=3) == 0.0
+    assert nps_score(promoters=2, detractors=0, n=4) == 50.0
+    assert nps_score(promoters=0, detractors=3, n=3) == -100.0
+    assert nps_score(promoters=0, detractors=0, n=0) is None
+
+
+def test_consideration_requires_brand():
+    with pytest.raises(ValueError):
+        breakdown(MetricFilters(), metric="consideration", by="region")
+
+
+def test_nps_trend_points_carry_low_base():
+    # One wave x one brand x a narrow filter rests on few people (finding #4).
+    narrow = MetricFilters(age_bands=("18-24",), regions=("north_east",))
+    rows = nps_trend(narrow).data
+    assert rows and all("low_base" in row for row in rows)
+    assert all(row["low_base"] == (row["n"] < 50) for row in rows)
+
+
+def test_nps_breakdown_brand_respects_current_brand_filter():
+    # Asking for Velora drivers among people who drive Arden is nobody (finding #5).
+    f = MetricFilters(current_brands=("arden",))
+    result = breakdown(f, metric="nps", by="region", brand="velora")
+    assert result.n == 0
+    assert all(row["value"] is None and row["low_base"] for row in result.data)
+    both = MetricFilters(current_brands=("arden", "velora"))
+    only_velora = MetricFilters(current_brands=("velora",))
+    assert (
+        breakdown(both, metric="nps", by="region", brand="velora").data
+        == breakdown(only_velora, metric="nps", by="region").data
+    )
+
+
+# --- v2: significance, brand pages, compare -----------------------------------
+
+
+def test_nps_trend_change_vs_previous_wave():
+    rows = [r for r in nps_trend(MetricFilters(), brands=("arden",)).data]
+    assert rows[0]["change"] is None and rows[0]["vs_wave"] is None
+    assert not rows[0]["significant"]
+    for before, now in zip(rows, rows[1:], strict=False):
+        assert now["vs_wave"] == before["wave"]
+        assert now["change"] == pytest.approx(now["nps"] - before["nps"], abs=0.11)
+
+
+def test_nps_trend_change_skips_empty_waves():
+    # Only every other month in the data: each point compares with the last one present.
+    f = MetricFilters(age_bands=("18-24",), regions=("northern_ireland",), genders=("other",))
+    rows = nps_trend(f, brands=("arden", "velora", "calder")).data
+    by_brand: dict[str, list] = {}
+    for row in rows:
+        by_brand.setdefault(row["brand"], []).append(row)
+    for series in by_brand.values():
+        for before, now in zip(series, series[1:], strict=False):
+            assert now["vs_wave"] == before["wave"]
+    # Tiny bases are never flagged.
+    assert not any(row["significant"] for row in rows)
+
+
+@pytest.mark.parametrize("f", RESPONDENT_FILTERS)
+def test_brand_nps_raw_equals_summary(f):
+    assert brand_nps(f, source="raw").data == brand_nps(f, source="summary").data
+
+
+def test_brand_nps_covers_everyone():
+    result = brand_nps(MetricFilters())
+    assert result.n == SESSION_RESPONDENTS
+    sizes = [row["n"] for row in result.data]
+    assert sizes == sorted(sizes, reverse=True)
+
+
+@pytest.mark.parametrize("f", SHARED_FILTERS)
+def test_funnel_trend_raw_equals_summary(f):
+    raw = funnel_trend(f, "velora", source="raw")
+    summary = funnel_trend(f, "velora", source="summary")
+    assert raw.data == summary.data
+    assert raw.n == summary.n
+
+
+def test_funnel_trend_one_point_per_wave():
+    rows = funnel_trend(MetricFilters(), "velora").data
+    assert len(rows) == 24
+    assert rows[0]["change"] is None
+
+
+@pytest.mark.parametrize("f", RESPONDENT_FILTERS)
+def test_driver_profile_raw_equals_summary(f):
+    assert (
+        driver_profile(f, "arden", source="raw").data
+        == driver_profile(f, "arden", source="summary").data
+    )
+
+
+def test_driver_profile_shares_add_up():
+    result = driver_profile(MetricFilters(), "arden")
+    for dimension in ("age_band", "gender", "region", "fuel_type"):
+        rows = [r for r in result.data if r["dimension"] == dimension]
+        assert sum(r["drivers_pct"] for r in rows) == pytest.approx(100, abs=0.5)
+        assert sum(r["market_pct"] for r in rows) == pytest.approx(100, abs=0.5)
+
+
+def test_driver_profile_other_brand_filter_is_nobody():
+    result = driver_profile(MetricFilters(current_brands=("velora",)), "arden")
+    assert result.n == 0
+    assert all(row["drivers_pct"] == 0 for row in result.data)
+
+
+def test_compare_identical_groups_flags_nothing():
+    result = compare(MetricFilters(), MetricFilters())
+    assert len(result["data"]) == 20
+    rows = result["data"]
+    assert all(row["consider_diff"] == 0 and not row["consider_significant"] for row in rows)
+    assert all(not row["nps_significant"] for row in result["data"])
+
+
+def test_compare_young_vs_old():
+    young, old = MetricFilters(age_bands=("18-24",)), MetricFilters(age_bands=("65+",))
+    result = compare(young, old)
+    assert len(result["data"]) == 20
+    assert result["a"].n + result["b"].n < SESSION_RESPONDENTS
+    row = result["data"][0]
+    assert row["consider_diff"] == pytest.approx(
+        row["a"]["considered_pct"] - row["b"]["considered_pct"], abs=0.11
+    )

@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5 dark:bg-zinc-900 dark:ring-white/10;
+  }
+  .select {
+    @apply rounded border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100;
+  }
+  .muted {
+    @apply text-slate-500 dark:text-zinc-400;
+  }
+  .link {
+    @apply text-indigo-600 hover:underline dark:text-indigo-400;
+  }
+  .chip {
+    @apply rounded-full border px-2.5 py-1 text-xs sm:py-0.5;
+  }
+  .chip-off {
+    @apply border-slate-300 bg-white text-slate-700 hover:border-slate-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:border-zinc-500;
+  }
+  .chip-on {
+    @apply border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500;
+  }
+}
+
+/* Recharts draws a focus box around a clicked chart; it's noise here. */
+.recharts-wrapper *:focus {
+  outline: none;
+}

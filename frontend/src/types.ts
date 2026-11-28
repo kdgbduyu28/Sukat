@@ -1,0 +1,147 @@
+// Shapes of the Sukat API's responses. They mirror backend/survey/metrics.py.
+
+export type Source = "raw" | "summary";
+
+export interface Filters {
+  waveFrom?: string; // "YYYY-MM"
+  waveTo?: string;
+  ageBands: string[];
+  genders: string[];
+  regions: string[];
+  fuelTypes: string[];
+  currentBrands: string[]; // people who drive these brands
+}
+
+export interface EnvelopeMeta {
+  n: number;
+  low_base: boolean;
+  source: Source;
+  query_ms: number;
+}
+
+export interface Envelope<T> {
+  data: T[];
+  meta: EnvelopeMeta;
+}
+
+export interface Option {
+  value: string;
+  label: string;
+}
+
+export interface Meta {
+  brands: { slug: string; name: string }[];
+  waves: string[];
+  age_bands: Option[];
+  genders: Option[];
+  regions: Option[];
+  fuel_types: Option[];
+}
+
+/** How a point moved since the previous month, and whether that's a real change. */
+export interface Change {
+  change?: number | null;
+  significant?: boolean;
+  vs_wave?: string | null;
+}
+
+export interface NpsTrendRow extends Change {
+  wave: string;
+  brand: string;
+  nps: number | null;
+  n: number;
+  low_base: boolean;
+}
+
+export interface FunnelRow {
+  brand: string;
+  name: string;
+  shown: number;
+  considered?: number;
+  aware_pct: number;
+  considered_pct: number;
+  preferred_pct: number;
+}
+
+export interface BreakdownRow {
+  segment: string;
+  value: number | null;
+  n: number;
+  low_base: boolean;
+}
+
+export interface RespondentRow {
+  id: number;
+  wave: string;
+  age_band: string;
+  gender: string;
+  region: string;
+  fuel_type: string;
+  current_brand: string;
+  nps: number;
+  satisfaction: number;
+}
+
+export interface CursorPage<T> {
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface BrandNpsRow {
+  brand: string;
+  name: string;
+  nps: number | null;
+  n: number;
+  promoters: number;
+  detractors: number;
+  low_base: boolean;
+}
+
+export interface FunnelTrendRow extends Change {
+  wave: string;
+  shown: number;
+  aware_pct: number;
+  considered_pct: number;
+  preferred_pct: number;
+  low_base: boolean;
+}
+
+export interface ProfileRow {
+  dimension: "age_band" | "gender" | "region" | "fuel_type";
+  segment: string;
+  drivers_pct: number;
+  market_pct: number;
+  n: number;
+}
+
+export interface BrandPage {
+  brand: { slug: string; name: string };
+  funnel_trend: Envelope<FunnelTrendRow>;
+  nps_trend: Envelope<NpsTrendRow>;
+  profile: Envelope<ProfileRow>;
+  rank: { nps: number | null; consideration: number | null; of: number };
+}
+
+export interface GroupValues {
+  considered_pct: number;
+  shown: number;
+  nps: number | null;
+  n: number;
+}
+
+export interface CompareRow {
+  brand: string;
+  name: string;
+  a: GroupValues;
+  b: GroupValues;
+  consider_diff: number;
+  consider_significant: boolean;
+  nps_diff: number | null;
+  nps_significant: boolean;
+}
+
+export interface CompareResponse {
+  data: CompareRow[];
+  meta: { a: EnvelopeMeta; b: EnvelopeMeta };
+}

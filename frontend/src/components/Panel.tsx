@@ -1,0 +1,81 @@
+import { useState, type ReactNode } from "react";
+import { downloadCsv, slugify } from "../csv";
+import type { EnvelopeMeta } from "../types";
+import { LowBaseBadge } from "./LowBaseBadge";
+
+export interface TableView {
+  columns: string[];
+  rows: (string | number | null)[][];
+}
+
+interface Props {
+  title: string;
+  subtitle?: string;
+  meta?: EnvelopeMeta;
+  loading?: boolean;
+  error?: unknown;
+  controls?: ReactNode;
+  table?: TableView;
+  className?: string;
+  children: ReactNode;
+}
+
+/** A dashboard card: title, base size warning, chart or table, CSV export and errors. */
+export function Panel({ title, subtitle, meta, loading, error, controls, table, className = "", children }: Props) {
+  const [showTable, setShowTable] = useState(false);
+  return (
+    <section className={`card flex min-w-0 flex-col ${className}`}>
+      <header className="mb-3 flex flex-wrap items-start gap-2">
+        <div className="mr-auto min-w-0">
+          <h2 className="font-semibold">{title}</h2>
+          {subtitle && <p className="muted text-xs">{subtitle}</p>}
+        </div>
+        {meta && <LowBaseBadge n={meta.n} />}
+        {loading && <span className="muted text-xs">Updating…</span>}
+        {table && (
+          <>
+            <button type="button" onClick={() => setShowTable((v) => !v)} className="link text-xs">
+              {showTable ? "Chart" : "Table"}
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadCsv(`sukat-${slugify(title)}.csv`, [table.columns, ...table.rows])}
+              className="link text-xs"
+              title="Download this panel's numbers as CSV"
+            >
+              CSV
+            </button>
+          </>
+        )}
+      </header>
+      {controls && <div className="mb-3 flex flex-wrap gap-2">{controls}</div>}
+      {error ? (
+        <p className="text-sm text-red-600 dark:text-red-400">Couldn't load this panel. {describeError(error)}</p>
+      ) : showTable && table ? (
+        <div className="max-h-80 overflow-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="muted sticky top-0 bg-white text-xs uppercase dark:bg-zinc-900">
+              <tr>{table.columns.map((c) => <th key={c} className="py-1 pr-3 font-medium">{c}</th>)}</tr>
+            </thead>
+            <tbody>
+              {table.rows.map((row, i) => (
+                <tr key={i} className="border-t border-slate-100 dark:border-zinc-800">
+                  {row.map((cell, j) => <td key={j} className="py-1 pr-3 tabular-nums">{cell ?? "–"}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        children
+      )}
+    </section>
+  );
+}
+
+function describeError(error: unknown): string {
+  if (error && typeof error === "object" && "body" in error && error.body) {
+    return JSON.stringify(error.body);
+  }
+  return error instanceof Error ? error.message : "";
+}

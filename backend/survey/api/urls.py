@@ -1,0 +1,27 @@
+from django.urls import path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from rest_framework.permissions import AllowAny
+
+from . import views
+
+urlpatterns = [
+    path("auth/token/", views.TokenLoginView.as_view(), name="token"),
+    path("auth/demo/", views.DemoLoginView.as_view(), name="demo-login"),
+    path("health/", views.HealthView.as_view(), name="health"),
+    path("meta/", views.MetaView.as_view(), name="meta"),
+    path("metrics/brand-nps/", views.BrandNpsView.as_view(), name="brand-nps"),
+    path("brands/<slug:slug>/", views.BrandPageView.as_view(), name="brand"),
+    path("compare/", views.CompareView.as_view(), name="compare"),
+    path("respondents/export/", views.RespondentExportView.as_view(), name="respondents-export"),
+    path("metrics/nps-trend/", views.NpsTrendView.as_view(), name="nps-trend"),
+    path("metrics/funnel/", views.FunnelView.as_view(), name="funnel"),
+    path("metrics/breakdown/", views.BreakdownView.as_view(), name="breakdown"),
+    path("respondents/", views.RespondentListView.as_view(), name="respondents"),
+    # The API description is public so the docs page loads before logging in.
+    path("schema/", SpectacularAPIView.as_view(permission_classes=[AllowAny]), name="schema"),
+    path(
+        "docs/",
+        SpectacularSwaggerView.as_view(url_name="schema", permission_classes=[AllowAny]),
+        name="docs",
+    ),
+]

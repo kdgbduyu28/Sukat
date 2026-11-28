@@ -1,0 +1,56 @@
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useChartTheme } from "../chartTheme";
+import type { FunnelTrendRow } from "../types";
+import { describePoint, SignificanceNote, trendDot } from "./chartDots";
+
+const STAGES = [
+  { key: "aware_pct", name: "Aware", tone: "aware" },
+  { key: "considered_pct", name: "Would consider", tone: "considered" },
+  { key: "preferred_pct", name: "Prefer", tone: "preferred" },
+] as const;
+
+/** One brand's funnel month by month; real moves in consideration are marked. */
+export function FunnelTrendChart({ rows }: { rows: FunnelTrendRow[] }) {
+  const theme = useChartTheme();
+  const data = rows.map((row) => ({
+    ...row,
+    considered_pct__sig: row.significant,
+    considered_pct__chg: row.change,
+    considered_pct__vs: row.vs_wave,
+    aware_pct__low: row.low_base,
+    considered_pct__low: row.low_base,
+    preferred_pct__low: row.low_base,
+  }));
+  return (
+    <>
+      <ResponsiveContainer width="100%" height={280}>
+        <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
+          <CartesianGrid stroke={theme.grid} vertical={false} />
+          <XAxis dataKey="wave" {...theme.axisProps} minTickGap={24} />
+          <YAxis {...theme.axisProps} domain={[0, 100]} unit="%" width={48} />
+          <Tooltip
+            {...theme.tooltip}
+            formatter={(value, name, item) => {
+              const stage = STAGES.find((s) => s.name === name)!;
+              return [describePoint(value, item.payload as Record<string, unknown>, stage.key, "%"), name];
+            }}
+          />
+          <Legend wrapperStyle={{ fontSize: 12 }} />
+          {STAGES.map((stage) => (
+            <Line
+              key={stage.key}
+              dataKey={stage.key}
+              name={stage.name}
+              stroke={theme.funnel[stage.tone]}
+              strokeWidth={2}
+              dot={trendDot(stage.key, theme.funnel[stage.tone], theme)}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: theme.surface }}
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+      <SignificanceNote show={rows.some((r) => r.significant)} lowBase={rows.some((r) => r.low_base)} />
+    </>
+  );
+}
