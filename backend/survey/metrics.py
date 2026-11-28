@@ -35,7 +35,15 @@ from typing import Literal
 from django.db.models import Count, F, Q, QuerySet, Sum
 
 from .choices import AgeBand, FuelType, Gender, Region
-from .models import Brand, BrandRating, RatingSummary, Respondent, RespondentSummary, Wave
+from .models import (
+    Brand,
+    BrandRating,
+    RatingSummary,
+    Respondent,
+    RespondentSummary,
+    SwitchingSummary,
+    Wave,
+)
 from .stats import (
     LOW_BASE_THRESHOLD,
     is_significant,
@@ -74,6 +82,8 @@ class MetricFilters:
     weighted: bool = False
     # Trends only: each point pools this many months (see _windows).
     rolling: int = 1
+    # Significance marks and margins of error at 90, 95 or 99%.
+    confidence: int = 95
 
 
 @dataclass
@@ -333,7 +343,7 @@ def nps_trend(
                 "window_start": window.start,
                 "brand": brand,
                 "nps": counts.nps,
-                "moe": nps_moe(counts.promoters, counts.detractors, counts.base),
+                "moe": nps_moe(counts.promoters, counts.detractors, counts.base, f.confidence),
                 "n": counts.n,
                 # Each point is one brand in one month, often far fewer people
                 # than the whole chart, so every point carries its own warning.
@@ -344,7 +354,7 @@ def nps_trend(
                 if window.before is not None
                 else None
             )
-            point.update(_nps_change(counts, before))
+            point.update(_nps_change(counts, before, f.confidence))
             data.append(point)
     data.sort(key=lambda p: (p["wave"], p["brand"]))
     # Pooled windows share months, so count each month's people once.
@@ -393,7 +403,9 @@ def _windows(months: list[tuple[str, dict]], size: int) -> list[Window]:
     return windows
 
 
-def _nps_change(now: NpsCounts, before: tuple[str, NpsCounts] | None) -> dict:
+def _nps_change(
+    now: NpsCounts, before: tuple[str, NpsCounts] | None, confidence: int = 95
+) -> dict:
     """How NPS moved since the brand's previous month, and is it real?
 
     "Previous" is the last month that brand had any respondents, which is
@@ -406,7 +418,7 @@ def _nps_change(now: NpsCounts, before: tuple[str, NpsCounts] | None) -> dict:
     z = nps_z(now.promoters, now.detractors, now.base, then.promoters, then.detractors, then.base)
     return {
         "change": round(now.nps - then.nps, 1),
-        "significant": is_significant(z, now.n, then.n),
+        "significant": is_significant(z, now.n, then.n, confidence),
         "vs_wave": wave,
     }
 
@@ -434,7 +446,7 @@ def funnel(f: MetricFilters, source: RequestedSource = "auto") -> Result:
                 "shown_base": _round(c.base),
                 "aware_pct": _pct(c.aware, c.base),
                 "considered_pct": _pct(c.considered, c.base),
-                "considered_moe": proportion_moe(c.considered, c.base),
+                "considered_moe": proportion_moe(c.considered, c.base, f.confidence),
                 "preferred_pct": _pct(c.preferred, c.base),
             }
         )
@@ -549,7 +561,7 @@ def funnel_trend(f: MetricFilters, brand: str, source: RequestedSource = "auto")
             "shown": c.shown,
             "aware_pct": _pct(c.aware, c.base),
             "considered_pct": _pct(c.considered, c.base),
-            "considered_moe": proportion_moe(c.considered, c.base),
+            "considered_moe": proportion_moe(c.considered, c.base, f.confidence),
             "preferred_pct": _pct(c.preferred, c.base),
             "low_base": is_low_base(c.shown),
             "change": None,
@@ -560,7 +572,7 @@ def funnel_trend(f: MetricFilters, brand: str, source: RequestedSource = "auto")
             then = _funnel_counts(window.before, f.weighted)
             z = proportion_z(c.considered, c.base, then.considered, then.base)
             point["change"] = round(point["considered_pct"] - _pct(then.considered, then.base), 1)
-            point["significant"] = is_significant(z, c.shown, then.shown)
+            point["significant"] = is_significant(z, c.shown, then.shown, f.confidence)
             point["vs_wave"] = window.before_wave
         data.append(point)
     # Everyone is shown a brand once per survey, so "shown" counts people;
@@ -652,9 +664,11 @@ def compare(a: MetricFilters, b: MetricFilters, source: RequestedSource = "auto"
                 "b": {"considered_pct": fb["considered_pct"], "shown": fb["shown"],
                       "nps": nb["nps"], "n": nb["n"]},
                 "consider_diff": round(fa["considered_pct"] - fb["considered_pct"], 1),
-                "consider_significant": is_significant(consider_z, fa["shown"], fb["shown"]),
+                "consider_significant": is_significant(
+                    consider_z, fa["shown"], fb["shown"], a.confidence
+                ),
                 "nps_diff": round(na["nps"] - nb["nps"], 1) if both_nps else None,
-                "nps_significant": is_significant(nps_diff_z, na["n"], nb["n"]),
+                "nps_significant": is_significant(nps_diff_z, na["n"], nb["n"], a.confidence),
             }
         )
     data.sort(key=lambda row: (-abs(row["consider_diff"]), row["brand"]))
@@ -799,7 +813,7 @@ def crosstab(
         if value is None or rest_value is None:
             return None
         z = proportion_z(*numbers, *rest_numbers) if ratings else nps_z(*numbers, *rest_numbers)
-        if not is_significant(z, n, rest_n):
+        if not is_significant(z, n, rest_n, f.confidence):
             return None
         return "higher" if value > rest_value else "lower"
 
@@ -897,7 +911,7 @@ def audience(f: MetricFilters) -> dict:
     }
 
 
-def switching(f: MetricFilters) -> dict:
+def switching(f: MetricFilters, source: RequestedSource = "auto") -> dict:
     """Loyalty and switching: for the drivers of each brand, how many prefer each brand.
 
     Rows are the brand people drive now, columns the brand they'd choose
@@ -910,20 +924,19 @@ def switching(f: MetricFilters) -> dict:
     the column brand's own drivers): "higher" means this brand's owners lean
     towards that brand more than the rest of the market does.
 
-    The rating summary has no current-brand column, so this reads the raw
-    tables; the response cache keeps repeats cheap. The current-brand filter
-    is ignored, because current brand is the rows.
+    It reads the switching summary (month x brand driven x brand rated)
+    when only months are filtered, and the raw ratings when a profile filter
+    (age, region...) is set, because the summary doesn't keep those. The
+    current-brand filter is ignored, because current brand is the rows.
     """
     f = dataclasses.replace(f, current_brands=())
-    qs, prefix = _ratings(f, "raw")
-    totals = _rating_totals("raw", f.weighted)
-    sums: dict[tuple[str, str], dict] = {}
-    grouped = qs.values(
-        r=F(f"{prefix}current_brand__slug"), c=F("rated_brand__slug")
-    ).annotate(**totals)
-    for row in grouped:
-        key = (row.pop("r"), row.pop("c"))
-        sums[key] = row
+    profile_filtered = bool(f.age_bands or f.genders or f.regions or f.fuel_types)
+    if source == "summary" and profile_filtered:
+        raise SourceUnavailable(
+            "The switching summary only filters by month; use source=raw or auto."
+        )
+    resolved: Source = "raw" if source == "raw" or profile_filtered else "summary"
+    sums = _switching_sums(f, resolved)
 
     def describe(raw: dict) -> tuple[float | None, FunnelCounts]:
         counts = _funnel_counts(raw, f.weighted) if raw else FunnelCounts(0, 0, 0, 0, 0)
@@ -952,7 +965,7 @@ def switching(f: MetricFilters) -> dict:
                 rest_value, rest = describe(rest_raw)
                 if value is not None and rest_value is not None:
                     z = proportion_z(counts.preferred, counts.base, rest.preferred, rest.base)
-                    if is_significant(z, counts.shown, rest.shown):
+                    if is_significant(z, counts.shown, rest.shown, f.confidence):
                         sig = "higher" if value > rest_value else "lower"
             cells.append({
                 "current": r, "preferred": c, "value": value, "n": counts.shown,
@@ -976,8 +989,46 @@ def switching(f: MetricFilters) -> dict:
         "market": market,
         "loyalty": loyalty,
         "n": sum(owners.values()),
-        "source": "raw",
+        "source": resolved,
     }
+
+
+_SWITCHING_KEYS = ("aware", "considered", "w_aware", "w_considered")
+
+
+def _switching_sums(f: MetricFilters, source: Source) -> dict[tuple[str, str], dict]:
+    """Raw sums per (brand driven, brand rated), from either source, in the
+    shape _funnel_counts reads (awareness and consideration aren't needed
+    here, so the summary doesn't keep them; they're filled with zeros).
+    """
+    if source == "raw":
+        qs, prefix = _ratings(f, "raw")
+        grouped = qs.values(
+            r=F(f"{prefix}current_brand__slug"), c=F("rated_brand__slug")
+        ).annotate(**_rating_totals("raw", f.weighted))
+    else:
+        qs = SwitchingSummary.objects.all()
+        if f.wave_from:
+            qs = qs.filter(wave__month__gte=f.wave_from)
+        if f.wave_to:
+            qs = qs.filter(wave__month__lte=f.wave_to)
+        totals = {"shown": Sum("shown"), "preferred": Sum("preferred")}
+        if f.weighted:
+            totals |= {
+                "w_shown": Sum("weighted_shown"),
+                "w_shown_sq": Sum("weighted_shown_sq"),
+                "w_preferred": Sum("weighted_preferred"),
+            }
+        grouped = qs.values(r=F("current_brand__slug"), c=F("rated_brand__slug")).annotate(
+            **totals
+        )
+    sums = {}
+    for row in grouped:
+        key = (row.pop("r"), row.pop("c"))
+        for name in _SWITCHING_KEYS:
+            row.setdefault(name, 0)
+        sums[key] = row
+    return sums
 
 
 def wave_bases() -> list[dict]:
@@ -1061,7 +1112,9 @@ def share_trend(f: MetricFilters, by: ShareBy) -> Result:
             then_wave, then_hits, then_base, then_n = before[row[key]]
             point["change"] = round(point["share_pct"] - _pct(then_hits, then_base), 1)
             z = proportion_z(hits, base, then_hits, then_base)
-            point["significant"] = is_significant(z, month_row["n"] or 0, then_n)
+            point["significant"] = is_significant(
+                z, month_row["n"] or 0, then_n, f.confidence
+            )
             point["vs_wave"] = then_wave
         before[row[key]] = (wave, hits, base, month_row["n"] or 0)
         data.append(point)

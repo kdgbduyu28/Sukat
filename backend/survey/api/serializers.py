@@ -86,6 +86,11 @@ class MetricFilterSerializer(serializers.Serializer):
         help_text="Trends only: pool each point with the months before it (3 = rolling "
         "3-month average). Changes are then tested against the previous non-overlapping window.",
     )
+    confidence = serializers.ChoiceField(
+        [90, 95, 99],
+        default=95,
+        help_text="Confidence level for significance marks and margins of error, in %.",
+    )
     source = serializers.ChoiceField(
         ["auto", "raw", "summary"],
         default="auto",
@@ -112,6 +117,7 @@ class MetricFilterSerializer(serializers.Serializer):
             current_brands=v.get("current_brand", ()),
             weighted=v.get("weighted", False),
             rolling=int(v.get("rolling", 1)),
+            confidence=int(v.get("confidence", 95)),
         )
 
 

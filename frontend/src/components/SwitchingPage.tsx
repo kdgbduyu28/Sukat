@@ -1,5 +1,5 @@
 import { buildQuery } from "../filters";
-import { useApi, useDebounced, useUrlFilters } from "../hooks";
+import { useApi, useConfidence, useDebounced, useUrlFilters } from "../hooks";
 import { linkProps } from "../router";
 import type { Meta, Switching, SwitchingCell } from "../types";
 import { FilterBar } from "./FilterBar";
@@ -15,6 +15,7 @@ import { UnderTheHood } from "./UnderTheHood";
 export function SwitchingPage({ meta }: { meta: Meta }) {
   const [filters, setFilters] = useUrlFilters(meta);
   const debounced = useDebounced(filters);
+  const confidence = useConfidence();
   // Current brand is the rows here, so that filter doesn't apply.
   const query = buildQuery({ ...debounced, currentBrands: [] });
   const matrix = useApi<Switching>(`/api/switching/${query ? `?${query}` : ""}`);
@@ -93,8 +94,8 @@ export function SwitchingPage({ meta }: { meta: Meta }) {
                 Ringed cells are loyalty (owners who prefer their own brand).{" "}
                 <span className="text-emerald-700 dark:text-emerald-400">▲</span> /{" "}
                 <span className="text-orange-700 dark:text-orange-400">▼</span>: these owners prefer that brand significantly
-                more or less than the drivers of every other brand do (95%). Faded cells rest on fewer than 50 people. Read
-                from the raw ratings, because the summary tables don't record who drives what.
+                more or less than the drivers of other brands do ({confidence}%). Faded cells rest on fewer than 50 people. A small
+                switching summary answers when only months are filtered; profile filters read the raw ratings.
               </p>
             </>
           )}

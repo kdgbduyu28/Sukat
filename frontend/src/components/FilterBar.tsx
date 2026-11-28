@@ -128,10 +128,13 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
             title="Pool each point with the two months before it: three times the people, less noise. Changes are then tested against the three months before, which share no respondents."
           />
         )}
+        {showWeighting && (
+          <ConfidenceSelect value={filters.confidence ?? 95} onChange={(level) => set({ confidence: level === 95 ? undefined : level })} />
+        )}
         {active > 0 && (
           <button
             type="button"
-            onClick={() => onChange({ ...EMPTY_FILTERS, weighted: filters.weighted, rolling: filters.rolling })}
+            onClick={() => onChange({ ...EMPTY_FILTERS, weighted: filters.weighted, rolling: filters.rolling, confidence: filters.confidence })}
             className="link ml-auto text-sm"
           >
             Clear all
@@ -189,7 +192,7 @@ function Switch({ on, onChange, label, title }: { on: boolean; onChange: (on: bo
 
 /** "About 2.4M UK motorists": the filtered group's weighted share of everyone. */
 function AudienceLine({ filters }: { filters: Filters }) {
-  const query = useDebounced(buildQuery({ ...filters, weighted: undefined, rolling: undefined }), 400);
+  const query = useDebounced(buildQuery({ ...filters, weighted: undefined, rolling: undefined, confidence: undefined }), 400);
   const audience = useApi<Audience>(`/api/audience/?${query}`);
   if (!audience.data) return null;
   const { n, share_pct, people, population } = audience.data;
@@ -203,5 +206,22 @@ function AudienceLine({ filters }: { filters: Filters }) {
       {n.toLocaleString()} people in the sample · {share_pct}% of motorists · about{" "}
       <span className="font-medium text-slate-700 dark:text-zinc-200">{millions(people)} UK motorists</span>
     </p>
+  );
+}
+
+/** How sure a difference must be before it's marked: 90, 95 (the default) or 99%. */
+export function ConfidenceSelect({ value, onChange }: { value: number; onChange: (level: 90 | 95 | 99) => void }) {
+  return (
+    <label
+      className="muted flex items-center gap-1 text-xs"
+      title="Significance marks and margins of error use this level. 90% marks more differences, with more false alarms; 99% marks fewer."
+    >
+      Confidence
+      <select className="select" value={value} onChange={(e) => onChange(Number(e.target.value) as 90 | 95 | 99)}>
+        <option value={90}>90%</option>
+        <option value={95}>95%</option>
+        <option value={99}>99%</option>
+      </select>
+    </label>
   );
 }

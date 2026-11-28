@@ -482,7 +482,8 @@ def test_audience(client):
 
 def test_switching_endpoint(client):
     body = client.get("/api/switching/").json()
-    assert body["cells"] and body["meta"]["source"] == "raw"
+    assert body["cells"] and body["meta"]["source"] == "summary"
+    assert client.get("/api/switching/?region=london").json()["meta"]["source"] == "raw"
     assert body["meta"]["n"] == SESSION_RESPONDENTS
     assert client.get("/api/switching/?weighted=true").status_code == 200
 
@@ -574,3 +575,10 @@ def test_etag_gives_304_until_the_data_changes(client):
     rebuild_summaries()
     fresh = client.get("/api/metrics/funnel/?region=london", HTTP_IF_NONE_MATCH=etag)
     assert fresh.status_code == 200 and fresh["ETag"] != etag
+
+
+def test_confidence_param(client):
+    assert client.get("/api/metrics/nps-trend/?confidence=99").status_code == 200
+    assert client.get("/api/metrics/nps-trend/?confidence=80").status_code == 400
+    assert client.get("/api/compare/?confidence=90").status_code == 200
+    assert client.get("/api/compare/?confidence=50").status_code == 400

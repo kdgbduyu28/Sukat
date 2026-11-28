@@ -45,3 +45,13 @@ describe("command palette matching", () => {
     expect(matches(velora, "")).toBe(true);
   });
 });
+
+describe("confidence level", () => {
+  it("is left out at the default 95% and round-trips 90 and 99", async () => {
+    const { confidenceOf, filtersFromParams } = await import("../filters");
+    expect(buildQuery({ ...EMPTY_FILTERS, confidence: 99 })).toBe("confidence=99");
+    expect(filtersFromParams(new URLSearchParams("confidence=90")).confidence).toBe(90);
+    expect(filtersFromParams(new URLSearchParams("confidence=80")).confidence).toBeUndefined();
+    expect(confidenceOf(new URLSearchParams(""))).toBe(95);
+  });
+});

@@ -1,7 +1,7 @@
 import { useChartTheme } from "../chartTheme";
 import { ApiError } from "../api";
 import { buildQuery } from "../filters";
-import { useAnnotations, useApi, useDebounced, useLabels, useUrlFilters, useWatchlist } from "../hooks";
+import { useAnnotations, useApi, useConfidence, useDebounced, useLabels, useUrlFilters, useWatchlist } from "../hooks";
 import { linkProps, useLocation, useSetParams } from "../router";
 import type { BrandPage as BrandPageData, Envelope, Meta, NpsTrendRow } from "../types";
 import { DIMENSIONS } from "../dimensions";
@@ -30,6 +30,7 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
   const { brands: watched, watch, unwatch } = useWatchlist();
   const watching = watched.includes(slug);
   const annotations = useAnnotations(slug);
+  const confidence = useConfidence();
   // A rival's NPS line on the same chart: ?vs=<slug>.
   const rawRival = params.get("vs") ?? "";
   const rival = rawRival !== slug && meta.brands.some((b) => b.slug === rawRival) ? rawRival : "";
@@ -200,7 +201,7 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
 
         <OwnersPanel owners={data?.owners} name={name} loading={page.isFetching} />
 
-        <Panel className="lg:col-span-2" title="What changed" subtitle="Month-on-month moves that are statistically significant (95%)" loading={page.isFetching}>
+        <Panel className="lg:col-span-2" title="What changed" subtitle={`Month-on-month moves that are statistically significant (${confidence}%)`} loading={page.isFetching}>
           {changes.length === 0 ? (
             <p className="muted text-sm">
               {data ? "No significant month-on-month changes under these filters." : "Loading…"}

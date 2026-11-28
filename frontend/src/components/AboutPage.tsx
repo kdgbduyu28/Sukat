@@ -54,6 +54,10 @@ export function AboutPage() {
           two-sided <b>z test at 95%</b> with at least 50 people on each side: a two-proportion test for percentages, and
           for NPS a test using its variance, (p + d) − (p − d)², where p and d are the promoter and detractor shares.
         </p>
+        <p>
+          The <b>Confidence</b> menu changes the level to 90% (more marks, more false alarms) or 99% (fewer), and margins
+          of error follow it.
+        </p>
       </Section>
 
       <Section title="Margins of error and insights">
@@ -91,8 +95,8 @@ export function AboutPage() {
         <p>
           The <b>Switching</b> page crosses the brand people drive with the brand they'd choose next. The diagonal is
           loyalty; off it, a cell is marked when one brand's owners lean towards a rival significantly more than the
-          rest of the market does, which is where that brand is most likely to lose them. The summary tables don't
-          record who drives what, so this one reads the raw ratings, and the cache keeps repeats fast.
+          rest of the market does, which is where that brand is most likely to lose them. A small summary of month ×
+          brand driven × brand rated answers it in milliseconds; with age or region filters it reads the raw ratings.
         </p>
       </Section>
 

@@ -19,6 +19,9 @@ import math
 
 LOW_BASE_THRESHOLD = 50  # below this many respondents, results are not reliable
 Z_95 = 1.96  # two-sided 95% confidence
+# Critical |z| for each confidence level people can choose. 95% is the
+# research default; 90% flags more (and more false alarms), 99% fewer.
+Z_FOR = {90: 1.645, 95: Z_95, 99: 2.576}
 
 
 def proportion_z(x1: int, n1: int, x2: int, n2: int) -> float | None:
@@ -63,33 +66,35 @@ def nps_z(
     return (nps1 - nps2) / se
 
 
-def is_significant(z: float | None, n1: int, n2: int) -> bool:
-    """True when the difference is real at 95% and both bases are big enough."""
+def is_significant(z: float | None, n1: int, n2: int, confidence: int = 95) -> bool:
+    """True when the difference is real at `confidence`% and both bases are big enough."""
     if z is None or n1 < LOW_BASE_THRESHOLD or n2 < LOW_BASE_THRESHOLD:
         return False
-    return abs(z) >= Z_95
+    return abs(z) >= Z_FOR[confidence]
 
 
 # --- margins of error ---------------------------------------------------------
 #
-# How far the true value could plausibly be from the one measured: the
-# result ± this covers the true value 95 times out of 100. Bases here are
+# How far the true value could plausibly be from the one measured: at 95%,
+# the result ± this covers the true value 95 times out of 100. Bases here are
 # effective bases, so weighting widens the margin as it should.
 
 
-def proportion_moe(hits: float, base: float) -> float | None:
-    """95% margin of error, in percentage points, for hits out of base."""
+def proportion_moe(hits: float, base: float, confidence: int = 95) -> float | None:
+    """Margin of error at `confidence`%, in percentage points, for hits out of base."""
     if base <= 0:
         return None
     p = hits / base
     # max(0, ...): with weights, rounding can push p a hair past 0 or 1.
-    return round(100 * Z_95 * math.sqrt(max(0.0, p * (1 - p)) / base), 1)
+    return round(100 * Z_FOR[confidence] * math.sqrt(max(0.0, p * (1 - p)) / base), 1)
 
 
-def nps_moe(promoters: float, detractors: float, base: float) -> float | None:
-    """95% margin of error, in NPS points (the -100..+100 scale)."""
+def nps_moe(
+    promoters: float, detractors: float, base: float, confidence: int = 95
+) -> float | None:
+    """Margin of error at `confidence`%, in NPS points (the -100..+100 scale)."""
     if base <= 0:
         return None
     # max(0, ...): when everyone is a promoter, rounding can leave -1e-17.
     variance = max(0.0, _nps_variance(promoters, detractors, base))
-    return round(100 * Z_95 * math.sqrt(variance / base), 1)
+    return round(100 * Z_FOR[confidence] * math.sqrt(variance / base), 1)

@@ -1,4 +1,5 @@
 import type { ChartTheme } from "../chartTheme";
+import { useConfidence } from "../hooks";
 
 interface DotProps {
   cx?: number;
@@ -52,12 +53,13 @@ export function describePoint(value: unknown, payload: Record<string, unknown>, 
 }
 
 export function SignificanceNote({ show, lowBase, band = false }: { show: boolean; lowBase: boolean; band?: boolean }) {
+  const confidence = useConfidence();
   if (!show && !lowBase && !band) return null;
   return (
     <p className="muted mt-1 text-xs">
-      {show && "Ringed arrows: a change from the previous point that's statistically significant (95%). "}
+      {show && `Ringed arrows: a change from the previous point that's statistically significant (${confidence}%). `}
       {lowBase && "Hollow dots: fewer than 50 respondents, so indicative only. "}
-      {band && "Shading: the 95% margin of error."}
+      {band && `Shading: the ${confidence}% margin of error.`}
     </p>
   );
 }

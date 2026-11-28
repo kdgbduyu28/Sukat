@@ -24,7 +24,8 @@ The brands are invented and no respondent is a real person.
   and tested against the rest of the table, like the banner tables research
   teams live in.
 - **Loyalty and switching:** the brand people drive against the brand they'd
-  choose next. The diagonal is loyalty, and a cell is flagged when a brand's
+  choose next, from a small month × brand × brand summary (milliseconds on
+  10M ratings; raw tables only when age or region filters are set). The diagonal is loyalty, and a cell is flagged when a brand's
   owners lean towards a rival more than the rest of the market does.
 - **Movers:** brands whose consideration or NPS changed significantly since
   the previous month, at the top of the dashboard.
@@ -34,7 +35,8 @@ The brands are invented and no respondent is a real person.
 - **Significance flags:** a change or difference is marked only when it passes
   a two-sided z test at 95% with at least 50 people on each side
   (two-proportion test for percentages; a variance-based test for NPS). That's
-  how research tools avoid reporting noise.
+  how research tools avoid reporting noise. The level can be switched to 90%
+  or 99%, and margins of error follow it.
 - **Base sizes everywhere:** every number carries the count of respondents
   behind it, and results on fewer than 50 are flagged as indicative only.
 - **Survey weighting:** a switch weights results to the UK population by

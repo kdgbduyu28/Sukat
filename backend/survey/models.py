@@ -160,6 +160,33 @@ class RatingSummary(ProfileFields):
         return f"{self.wave_id}/{self.rated_brand_id}: {self.shown} shown"
 
 
+class SwitchingSummary(models.Model):
+    """Ratings counted per wave x brand driven x brand rated: the switching grid.
+
+    The rating summary drops who drives what (it would multiply its size by
+    20), so the switching matrix used to read all ten million raw ratings.
+    This table keeps only month, current brand and rated brand: at most
+    24 x 20 x 20 rows, enough for the matrix over any range of months.
+    With profile filters (age, region...) the matrix still reads raw ratings.
+    """
+
+    wave = models.ForeignKey(Wave, on_delete=models.CASCADE, related_name="+")
+    current_brand = models.ForeignKey(Brand, on_delete=models.CASCADE, related_name="+")
+    rated_brand = models.ForeignKey(Brand, on_delete=models.CASCADE, related_name="+")
+    shown = models.IntegerField()
+    preferred = models.IntegerField()
+    weighted_shown = models.FloatField()
+    weighted_shown_sq = models.FloatField()
+    weighted_preferred = models.FloatField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["wave", "current_brand", "rated_brand"], name="one_switching_cell"
+            )
+        ]
+
+
 class SummaryBuild(models.Model):
     """One row per summary rebuild.
 

@@ -17,7 +17,7 @@ const LIST_PARAMS: [keyof Filters, string][] = [
   ["fuelTypes", "fuel_type"],
   ["currentBrands", "current_brand"],
 ];
-export const FILTER_PARAM_NAMES = ["wave_from", "wave_to", "weighted", "rolling", ...LIST_PARAMS.map(([, param]) => param)];
+export const FILTER_PARAM_NAMES = ["wave_from", "wave_to", "weighted", "rolling", "confidence", ...LIST_PARAMS.map(([, param]) => param)];
 
 /** Turn filters (plus any endpoint-specific params) into a query string. */
 export function buildQuery(filters: Filters, extra: Record<string, string | undefined> = {}): string {
@@ -35,6 +35,7 @@ export function filterParams(filters: Filters): Record<string, string> {
     wave_to: filters.waveTo,
     weighted: filters.weighted ? "true" : undefined,
     rolling: filters.rolling ? String(filters.rolling) : undefined,
+    confidence: filters.confidence ? String(filters.confidence) : undefined,
   };
   for (const [key, param] of LIST_PARAMS) {
     const values = filters[key] as string[];
@@ -77,7 +78,9 @@ export function filtersFromParams(params: URLSearchParams, meta?: Meta): Filters
   if (waveFrom && waveTo && waveFrom > waveTo) [waveFrom, waveTo] = [undefined, undefined];
   const weighted = ["true", "1"].includes(params.get("weighted") ?? "") || undefined;
   const rolling = params.get("rolling") === "3" ? 3 : undefined;
-  const filters: Filters = { ...EMPTY_FILTERS, waveFrom, waveTo, weighted, rolling };
+  const level = params.get("confidence");
+  const confidence = level === "90" ? 90 : level === "99" ? 99 : undefined;
+  const filters: Filters = { ...EMPTY_FILTERS, waveFrom, waveTo, weighted, rolling, confidence };
   for (const [key, param] of LIST_PARAMS) (filters[key] as string[]) = list(param);
   return filters;
 }
@@ -89,4 +92,10 @@ export function countActive(filters: Filters): number {
     (filters.waveTo ? 1 : 0) +
     LIST_PARAMS.reduce((sum, [key]) => sum + (filters[key] as string[]).length, 0)
   );
+}
+
+/** The confidence level the page is using (95 unless the URL says otherwise). */
+export function confidenceOf(params: URLSearchParams): number {
+  const level = params.get("confidence");
+  return level === "90" ? 90 : level === "99" ? 99 : 95;
 }

@@ -458,3 +458,31 @@ def test_weighting_moves_the_sample_to_the_targets():
     raw_gap = sum(abs(r["sample_pct"] - r["target_pct"]) for r in ages)
     weighted_gap = sum(abs(r["weighted_pct"] - r["target_pct"]) for r in ages)
     assert weighted_gap < raw_gap / 2
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_switching_summary_equals_raw(weighted):
+    from survey.metrics import switching
+
+    f = MetricFilters(wave_from=date(2025, 6, 1), weighted=weighted)
+    raw, summary = switching(f, "raw"), switching(f, "summary")
+    assert (raw.pop("source"), summary.pop("source")) == ("raw", "summary")
+    assert _close(raw, summary)
+
+
+def test_switching_with_profile_filters_reads_raw():
+    from survey.metrics import switching
+
+    assert switching(MetricFilters(regions=("london",)))["source"] == "raw"
+    assert switching(MetricFilters())["source"] == "summary"
+    with pytest.raises(SourceUnavailable):
+        switching(MetricFilters(regions=("london",)), "summary")
+
+
+def test_a_stricter_confidence_level_flags_fewer_changes():
+    def count_flags(level: int) -> int:
+        rows = funnel_trend(MetricFilters(confidence=level), "velora").data
+        return sum(r["significant"] for r in rows)
+
+    flagged = {level: count_flags(level) for level in (90, 95, 99)}
+    assert flagged[90] >= flagged[95] >= flagged[99]

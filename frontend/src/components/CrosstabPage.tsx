@@ -1,5 +1,5 @@
 import { buildQuery } from "../filters";
-import { useApi, useDebounced, useUrlFilters } from "../hooks";
+import { useApi, useConfidence, useDebounced, useUrlFilters } from "../hooks";
 import { DIMENSIONS } from "../dimensions";
 import { useLocation, useSetParams } from "../router";
 import type { Crosstab, CrosstabCell, CrosstabMargin, Meta } from "../types";
@@ -25,6 +25,7 @@ export function CrosstabPage({ meta }: { meta: Meta }) {
   const setParams = useSetParams();
   const [filters, setFilters] = useUrlFilters(meta);
   const debounced = useDebounced(filters);
+  const confidence = useConfidence();
 
   const pick = (key: string, fallback: string) =>
     DIMENSIONS.some((d) => d.value === params.get(key)) ? params.get(key)! : fallback;
@@ -139,7 +140,7 @@ export function CrosstabPage({ meta }: { meta: Meta }) {
             <p className="muted mt-2 text-xs">
               Darker cells are higher. <span className="text-emerald-700 dark:text-emerald-400">▲</span> /{" "}
               <span className="text-orange-700 dark:text-orange-400">▼</span>: significantly higher or lower than everyone
-              else in the table (95%). Faded cells rest on fewer than 50 people.
+              else in the table ({confidence}%). Faded cells rest on fewer than 50 people.
             </p>
           </>
         )}

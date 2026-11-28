@@ -1,9 +1,9 @@
-import { buildQuery, filtersFromParams } from "../filters";
+import { buildQuery, confidenceOf, filtersFromParams } from "../filters";
 import { useApi, useDebounced } from "../hooks";
 import { useLocation, useSetParams } from "../router";
 import type { CompareResponse, Filters, Meta } from "../types";
 import { CompareChart } from "./CompareChart";
-import { FilterBar, WeightingSwitch } from "./FilterBar";
+import { ConfidenceSelect, FilterBar, WeightingSwitch } from "./FilterBar";
 import { LowBaseBadge, SignificantBadge } from "./LowBaseBadge";
 import { Panel } from "./Panel";
 
@@ -33,13 +33,14 @@ export function ComparePage({ meta }: { meta: Meta }) {
   const rawB = hasGroups ? params.get("b") ?? "" : PRESETS[0].b;
   const groupA = filtersFromParams(new URLSearchParams(rawA), meta);
   const groupB = filtersFromParams(new URLSearchParams(rawB), meta);
-  // Weighting applies to both groups, so it lives outside them.
+  // Weighting and the confidence level apply to both groups, so they live outside them.
   const weighted = params.get("weighted") === "true";
+  const confidence = confidenceOf(params);
   const setGroup = (key: "a" | "b") => (next: Filters) =>
     setParams({ a: buildQuery(key === "a" ? next : groupA), b: buildQuery(key === "b" ? next : groupB) });
 
   const request = useDebounced(
-    `?${new URLSearchParams({ a: buildQuery(groupA), b: buildQuery(groupB), ...(weighted ? { weighted: "true" } : {}) })}`,
+    `?${new URLSearchParams({ a: buildQuery(groupA), b: buildQuery(groupB), ...(weighted ? { weighted: "true" } : {}), ...(confidence !== 95 ? { confidence: String(confidence) } : {}) })}`,
   );
   const result = useApi<CompareResponse>(`/api/compare/${request}`);
   const rows = result.data?.data ?? [];
@@ -63,8 +64,9 @@ export function ComparePage({ meta }: { meta: Meta }) {
             </button>
           );
         })}
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center gap-3">
           <WeightingSwitch on={weighted} onChange={(on) => setParams({ weighted: on ? "true" : undefined })} />
+          <ConfidenceSelect value={confidence} onChange={(level) => setParams({ confidence: level === 95 ? undefined : String(level) })} />
         </span>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -85,7 +87,7 @@ export function ComparePage({ meta }: { meta: Meta }) {
         <Panel
           className="xl:col-span-3"
           title="Differences"
-          subtitle={`A minus B for every brand, biggest consideration gap first. ${significant} of ${rows.length} brands differ significantly (95%).`}
+          subtitle={`A minus B for every brand, biggest consideration gap first. ${significant} of ${rows.length} brands differ significantly (${confidence}%).`}
           loading={result.isFetching}
           error={result.error}
           table={{
@@ -131,7 +133,7 @@ export function ComparePage({ meta }: { meta: Meta }) {
             </table>
           </div>
           <p className="muted mt-2 text-xs">
-            Grey gaps could be noise from who happened to answer. Coloured ones pass a two-sided z test at 95% with at
+            Grey gaps could be noise from who happened to answer. Coloured ones pass a two-sided z test at {confidence}% with at
             least 50 people on each side.
           </p>
         </Panel>

@@ -1,4 +1,4 @@
-import { useApi } from "../hooks";
+import { useApi, useConfidence } from "../hooks";
 import { linkProps } from "../router";
 import type { Movers } from "../types";
 import { SignificantBadge } from "./LowBaseBadge";
@@ -8,12 +8,13 @@ import { Panel } from "./Panel";
 export function MoversPanel({ query }: { query: string }) {
   const result = useApi<Movers>(`/api/movers/${query ? `?${query}` : ""}`);
   const data = result.data;
+  const confidence = useConfidence();
   const real = (data?.data ?? []).filter((r) => r.consider_significant || r.nps_significant);
 
   return (
     <Panel
       title={data?.latest ? `Movers: ${data.latest} against ${data.previous}` : "Movers"}
-      subtitle="Brands whose consideration or NPS changed significantly (95%) since the month before"
+      subtitle={`Brands whose consideration or NPS changed significantly (${confidence}%) since the month before`}
       meta={data?.meta}
       loading={result.isFetching}
       error={result.error}

@@ -356,12 +356,16 @@ class CompareView(APIView):
     """
 
     def get(self, request):
-        # `weighted` applies to both groups, so it sits outside them.
+        # `weighted` and `confidence` apply to both groups, so they sit outside them.
         weighted = request.query_params.get("weighted") in ("1", "true", "True")
+        confidence = request.query_params.get("confidence", "95")
+        if confidence not in ("90", "95", "99"):
+            raise ValidationError({"confidence": ["Must be 90, 95 or 99."]})
+        how = {"weighted": weighted, "confidence": int(confidence)}
         group_a, _ = _filters(QueryDict(request.query_params.get("a", "")), "a")
         group_b, _ = _filters(QueryDict(request.query_params.get("b", "")), "b")
-        group_a = dataclasses.replace(group_a, weighted=weighted)
-        group_b = dataclasses.replace(group_b, weighted=weighted)
+        group_a = dataclasses.replace(group_a, **how)
+        group_b = dataclasses.replace(group_b, **how)
 
         def compute():
             result, query_ms = _timed(lambda: metrics.compare(group_a, group_b))
@@ -580,10 +584,10 @@ class SwitchingView(APIView):
     """For each brand's drivers, the share who prefer each brand: loyalty and switching."""
 
     def get(self, request):
-        filters, _ = _filters(request.query_params)
+        filters, source = _filters(request.query_params)
 
         def compute():
-            result, query_ms = _timed(lambda: metrics.switching(filters))
+            result, query_ms = _timed(lambda: metrics.switching(filters, source))
             meta = _plain_meta(result.pop("n"), result.pop("source"), query_ms, filters.weighted)
             return {**result, "meta": meta}
 

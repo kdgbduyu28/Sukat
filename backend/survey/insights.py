@@ -122,7 +122,9 @@ def _segments(f: MetricFilters, names: dict, source) -> list[dict]:
                 if not here.base or not rest.base:
                     continue
                 z = proportion_z(here.considered, here.base, rest.considered, rest.base)
-                if z is None or z <= 0 or not is_significant(z, here.shown, rest.shown):
+                if z is None or z <= 0 or not is_significant(
+                    z, here.shown, rest.shown, f.confidence
+                ):
                     continue
                 pct, rest_pct = metrics._pct(here.considered, here.base), metrics._pct(
                     rest.considered, rest.base

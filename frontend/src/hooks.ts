@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiGet, apiSend } from "./api";
 import { useAuth } from "./auth";
-import { CLEARED_FILTER_PARAMS, filterParams, filtersFromParams } from "./filters";
+import { CLEARED_FILTER_PARAMS, confidenceOf, filterParams, filtersFromParams } from "./filters";
 import { useLocation, useSetParams } from "./router";
 import type { Annotation, Filters, Me, Meta, Notifications, Option, SavedView } from "./types";
 
@@ -159,4 +159,10 @@ export function useAnnotations(brand: string) {
 export function useMarketNotes(): Annotation[] {
   const list = useApi<Annotation[]>(ANNOTATIONS);
   return useMemo(() => (list.data ?? []).filter((note) => note.brand === null), [list.data]);
+}
+
+/** The confidence level in use, for labels such as "significant (95%)". */
+export function useConfidence(): number {
+  const { params } = useLocation();
+  return confidenceOf(params);
 }

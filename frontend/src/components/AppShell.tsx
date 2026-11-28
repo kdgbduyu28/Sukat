@@ -18,7 +18,7 @@ const NAV = [
   { to: "/comments", label: "Comments", match: (path: string) => path === "/comments" },
   { to: "/saved", label: "Saved", match: (path: string) => path === "/saved" },
 ];
-const CARRIED = ["wave_from", "wave_to", "weighted", "rolling", "age_band", "gender", "region", "fuel_type", "current_brand"];
+const CARRIED = ["wave_from", "wave_to", "weighted", "rolling", "confidence", "age_band", "gender", "region", "fuel_type", "current_brand"];
 
 /** Header, navigation and page frame shared by every signed-in page. */
 export function AppShell({ children }: { children: ReactNode }) {

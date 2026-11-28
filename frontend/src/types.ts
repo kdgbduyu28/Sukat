@@ -12,6 +12,7 @@ export interface Filters {
   currentBrands: string[]; // people who drive these brands
   weighted?: boolean; // count people by survey weight (how, not who)
   rolling?: 3; // trends pool 3 months per point (how, not who)
+  confidence?: 90 | 99; // significance level; 95 when unset
 }
 
 export interface EnvelopeMeta {

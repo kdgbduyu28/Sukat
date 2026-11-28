@@ -46,3 +46,13 @@ def test_nps_z_empty_side_is_none():
 )
 def test_is_significant(z, n1, n2, expected):
     assert is_significant(z, n1, n2) is expected
+
+
+def test_confidence_levels():
+    from survey.stats import is_significant, proportion_moe
+
+    # z = 1.8 is real at 90% but not at 95% or 99%.
+    assert is_significant(1.8, 100, 100, 90)
+    assert not is_significant(1.8, 100, 100, 95)
+    assert not is_significant(2.2, 100, 100, 99)
+    assert proportion_moe(50, 100, 90) < proportion_moe(50, 100) < proportion_moe(50, 100, 99)
