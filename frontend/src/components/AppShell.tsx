@@ -11,6 +11,7 @@ const NAV = [
   { to: "/brands", label: "Brands", match: (path: string) => path.startsWith("/brands") },
   { to: "/compare", label: "Compare", match: (path: string) => path === "/compare" },
   { to: "/crosstab", label: "Crosstab", match: (path: string) => path === "/crosstab" },
+  { to: "/switching", label: "Switching", match: (path: string) => path === "/switching" },
   { to: "/saved", label: "Saved", match: (path: string) => path === "/saved" },
 ];
 const CARRIED = ["wave_from", "wave_to", "weighted", "age_band", "gender", "region", "fuel_type", "current_brand"];
@@ -28,7 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         filters.set(key, value);
       }
     }
-    const query = to === "/compare" || to === "/saved" ? "" : filters.toString();
+    const query = to === "/compare" || to === "/saved" || to === "/data" ? "" : filters.toString();
     return query ? `${to}?${query}` : to;
   };
 
@@ -42,7 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="muted block text-xs">UK car-buyer survey · sample data</span>
           </span>
         </a>
-        {path !== "/saved" && <SaveViewButton />}
+        {path !== "/saved" && path !== "/data" && <SaveViewButton />}
         <NotificationBell />
         <button
           type="button"
@@ -88,7 +89,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {children}
       <footer className="muted pb-4 pt-2 text-center text-xs print:hidden">
         All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.{" "}
-        <a {...linkProps("/about")} className="link">How it works</a>
+        <a {...linkProps("/about")} className="link">How it works</a> ·{" "}
+        <a {...linkProps("/data")} className="link">Data dictionary</a>
       </footer>
     </div>
   );

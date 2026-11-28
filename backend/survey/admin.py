@@ -8,6 +8,7 @@ from django.urls import path
 
 from .importer import import_wave
 from .models import (
+    Annotation,
     Brand,
     BrandRating,
     ImportJob,
@@ -140,3 +141,10 @@ class NotificationAdmin(ReadOnlyAdmin):
     list_display = ["created_at", "owner", "brand", "wave", "kind", "change", "read"]
     list_filter = ["kind", "read"]
     list_select_related = ["owner", "brand", "wave"]
+
+
+@admin.register(Annotation)
+class AnnotationAdmin(admin.ModelAdmin):
+    list_display = ["wave", "brand", "text", "owner", "created_at"]
+    list_select_related = ["owner", "brand", "wave"]
+    search_fields = ["text", "owner__username"]

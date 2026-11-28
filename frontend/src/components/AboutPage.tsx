@@ -69,6 +69,15 @@ export function AboutPage() {
         </p>
       </Section>
 
+      <Section title="Loyalty and switching">
+        <p>
+          The <b>Switching</b> page crosses the brand people drive with the brand they'd choose next. The diagonal is
+          loyalty; off it, a cell is marked when one brand's owners lean towards a rival significantly more than the
+          rest of the market does, which is where that brand is most likely to lose them. The summary tables don't
+          record who drives what, so this one reads the raw ratings, and the cache keeps repeats fast.
+        </p>
+      </Section>
+
       <Section title="Speed">
         <p>
           Dashboards read <b>summary tables</b>: counts and weighted sums per month × brand × age × gender × region ×

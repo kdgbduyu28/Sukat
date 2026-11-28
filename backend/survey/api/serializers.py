@@ -13,7 +13,7 @@ from rest_framework import serializers
 
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..metrics import DIMENSION_CHOICES, MetricFilters
-from ..models import Brand, Notification, Respondent, SavedView
+from ..models import Annotation, Brand, Notification, Respondent, SavedView, Wave
 
 
 def brand_slugs() -> list[str]:
@@ -335,7 +335,7 @@ class MeSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField(allow_null=True)
 
 
-SAVED_VIEW_PAGES = ("/", "/brands", "/compare", "/crosstab")
+SAVED_VIEW_PAGES = ("/", "/brands", "/compare", "/crosstab", "/switching")
 
 
 class SavedViewSerializer(serializers.ModelSerializer):
@@ -461,3 +461,81 @@ class AudienceSerializer(serializers.Serializer):
     share_pct = serializers.FloatField(help_text="Weighted share of everyone in the same months.")
     people = serializers.IntegerField(help_text="Estimated UK motorists (illustrative).")
     population = serializers.IntegerField()
+
+
+# --- switching, notes, data dictionary -------------------------------------------
+
+
+class SwitchingCellSerializer(serializers.Serializer):
+    current = serializers.CharField(help_text="Brand they drive.")
+    preferred = serializers.CharField(help_text="Brand they'd choose next.")
+    value = serializers.FloatField(allow_null=True, help_text="% of those shown it.")
+    n = serializers.IntegerField()
+    low_base = serializers.BooleanField()
+    sig = serializers.ChoiceField(["higher", "lower"], allow_null=True)
+
+
+class SwitchingSerializer(serializers.Serializer):
+    brands = serializers.ListField(child=serializers.DictField())
+    cells = SwitchingCellSerializer(many=True)
+    market = serializers.ListField(child=serializers.DictField())
+    loyalty = serializers.ListField(child=serializers.DictField())
+    meta = EnvelopeMetaSerializer()
+
+
+class WaveLabelField(serializers.CharField):
+    """A survey month such as 2026-03, which must be loaded."""
+
+    def to_internal_value(self, data):
+        label = super().to_internal_value(data)
+        try:
+            month = datetime.strptime(label, "%Y-%m").date()
+        except ValueError:
+            raise serializers.ValidationError("Use YYYY-MM, e.g. 2026-03.") from None
+        wave = Wave.objects.filter(month=month).first()
+        if wave is None:
+            raise serializers.ValidationError(f"{label} isn't a loaded survey month.")
+        return wave
+
+    def to_representation(self, value):
+        return value.label
+
+
+class AnnotationSerializer(serializers.ModelSerializer):
+    brand = serializers.SlugRelatedField(
+        slug_field="slug", queryset=Brand.objects.all(), required=False, allow_null=True,
+        help_text="Leave out for a note on every brand page.",
+    )
+    wave = WaveLabelField(help_text="Survey month, YYYY-MM.")
+
+    class Meta:
+        model = Annotation
+        fields = ["id", "brand", "wave", "text", "created_at"]
+        read_only_fields = ["created_at"]
+
+    def validate_text(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Write something.")
+        return value
+
+    def validate(self, attrs):
+        if self.instance is None:
+            owner = self.context["request"].user
+            if Annotation.objects.filter(owner=owner).count() >= Annotation.MAX_PER_USER:
+                raise serializers.ValidationError(
+                    f"You can keep up to {Annotation.MAX_PER_USER} notes."
+                )
+        return attrs
+
+
+class WaveBaseSerializer(serializers.Serializer):
+    wave = serializers.CharField()
+    n = serializers.IntegerField(help_text="Respondents.")
+    ratings = serializers.IntegerField(help_text="Brand ratings given.")
+    effective_base = serializers.IntegerField(help_text="Weighted effective base, (Σw)² / Σw².")
+    efficiency_pct = serializers.FloatField(help_text="Effective base as % of respondents.")
+
+
+class WavesSerializer(serializers.Serializer):
+    data = WaveBaseSerializer(many=True)

@@ -352,3 +352,21 @@ def test_movers_compares_the_last_two_months():
 def test_movers_respects_wave_to():
     result = movers(MetricFilters(wave_to=date(2025, 12, 1)))
     assert (result["latest"], result["previous"]) == ("2025-12", "2025-11")
+
+
+def test_switching_matrix():
+    from survey.metrics import switching, wave_bases
+
+    table = switching(MetricFilters(current_brands=("velora",)))  # current brand is ignored
+    brands = [b["slug"] for b in table["brands"]]
+    assert len(table["cells"]) == len(brands) ** 2
+    assert table["n"] == SESSION_RESPONDENTS
+    assert sum(row["owners"] for row in table["loyalty"]) == SESSION_RESPONDENTS
+    # Owners prefer their own brand far more often than others do (the seed's loyalty).
+    diagonal = [c for c in table["cells"] if c["current"] == c["preferred"]]
+    assert sum(c["sig"] == "higher" for c in diagonal) > len(diagonal) / 2
+    assert all(c["sig"] in (None, "higher", "lower") for c in table["cells"])
+
+    months = wave_bases()
+    assert sum(m["n"] for m in months) == SESSION_RESPONDENTS
+    assert all(0 < m["efficiency_pct"] <= 100 for m in months if m["n"])

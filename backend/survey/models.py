@@ -274,3 +274,31 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.brand} {self.kind} {self.change:+} ({self.wave})"
+
+
+class Annotation(models.Model):
+    """A note pinned to a survey month, like "price rise announced".
+
+    Shown as a marker on that month in the trend charts, so a dip can be read
+    next to what happened. Leave `brand` empty for a note on every brand page
+    (a market event); notes are private to whoever wrote them.
+    """
+
+    MAX_PER_USER = 100
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="annotations"
+    )
+    brand = models.ForeignKey(
+        Brand, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    wave = models.ForeignKey(Wave, on_delete=models.CASCADE, related_name="+")
+    text = models.CharField(max_length=140)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["wave__month", "id"]
+        indexes = [models.Index(fields=["owner", "brand"], name="annotation_owner_brand")]
+
+    def __str__(self):
+        return f"{self.wave}: {self.text}"

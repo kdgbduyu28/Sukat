@@ -1,6 +1,7 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useChartTheme } from "../chartTheme";
-import type { NpsTrendRow } from "../types";
+import type { Annotation, NpsTrendRow } from "../types";
+import { noteLines } from "./noteLines";
 import { describePoint, SignificanceNote, trendDot } from "./chartDots";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
   colors: Record<string, string>; // a brand keeps its colour while it's on the chart
   brandName: (slug: string) => string;
   height?: number;
+  notes?: Annotation[]; // shown as numbered lines on their months
 }
 
 /** Pivot [{wave, brand, nps}] into one row per wave with a column per brand. */
@@ -28,7 +30,7 @@ export function pivotTrend(rows: NpsTrendRow[]) {
   return [...byWave.values()];
 }
 
-export function NpsTrendChart({ rows, brands, colors, brandName, height = 280 }: Props) {
+export function NpsTrendChart({ rows, brands, colors, brandName, height = 280, notes }: Props) {
   const theme = useChartTheme();
   return (
     <>
@@ -44,6 +46,7 @@ export function NpsTrendChart({ rows, brands, colors, brandName, height = 280 }:
               brandName(String(name)),
             ]}
           />
+          {noteLines(notes, [...new Set(rows.map((r) => r.wave))], theme)}
           {brands.length > 1 && <Legend formatter={(value) => brandName(String(value))} wrapperStyle={{ fontSize: 12 }} />}
           {brands.map((brand) => (
             <Line

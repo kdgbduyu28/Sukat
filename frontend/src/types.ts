@@ -236,3 +236,37 @@ export interface Audience {
   people: number;
   population: number;
 }
+
+export interface SwitchingCell {
+  current: string; // brand they drive
+  preferred: string; // brand they'd choose next
+  value: number | null; // % of those shown it
+  n: number;
+  low_base: boolean;
+  sig: Significance;
+}
+
+export interface Switching {
+  brands: { slug: string; name: string }[];
+  cells: SwitchingCell[];
+  market: { brand: string; value: number | null; n: number }[];
+  loyalty: { brand: string; value: number | null; owners: number }[];
+  meta: EnvelopeMeta;
+}
+
+/** A note pinned to a survey month; brand null = shown on every brand page. */
+export interface Annotation {
+  id: number;
+  brand: string | null;
+  wave: string;
+  text: string;
+  created_at: string;
+}
+
+export interface WaveBase {
+  wave: string;
+  n: number;
+  ratings: number;
+  effective_base: number;
+  efficiency_pct: number;
+}

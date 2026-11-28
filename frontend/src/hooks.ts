@@ -4,7 +4,7 @@ import { apiGet, apiSend } from "./api";
 import { useAuth } from "./auth";
 import { CLEARED_FILTER_PARAMS, filterParams, filtersFromParams } from "./filters";
 import { useLocation, useSetParams } from "./router";
-import type { Filters, Me, Meta, Notifications, Option, SavedView } from "./types";
+import type { Annotation, Filters, Me, Meta, Notifications, Option, SavedView } from "./types";
 
 /** GET an API path with the signed-in user's token, cached by React Query. */
 export function useApi<T>(path: string | null) {
@@ -131,4 +131,26 @@ export function useNotifications() {
     onSuccess: (data) => queryClient.setQueryData([NOTIFICATIONS, token], data),
   });
   return { list, markRead };
+}
+
+const ANNOTATIONS = "/api/annotations/";
+
+/** Your notes for one brand page (its own plus market-wide ones), with add / delete. */
+export function useAnnotations(brand: string) {
+  const { token } = useAuth();
+  const queryClient = useQueryClient();
+  const list = useApi<Annotation[]>(`${ANNOTATIONS}?brand=${brand}`);
+  // Every brand page's list includes market-wide notes, so refresh them all.
+  const refresh = () =>
+    queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith(ANNOTATIONS) });
+  const add = useMutation({
+    mutationFn: (note: { wave: string; text: string; brand: string | null }) =>
+      apiSend<Annotation>("POST", ANNOTATIONS, token!, note),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => apiSend("DELETE", `${ANNOTATIONS}${id}/`, token!),
+    onSuccess: refresh,
+  });
+  return { notes: list.data ?? [], add, remove };
 }

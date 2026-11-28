@@ -827,6 +827,115 @@ def audience(f: MetricFilters) -> dict:
     }
 
 
+def switching(f: MetricFilters) -> dict:
+    """Loyalty and switching: for the drivers of each brand, how many prefer each brand.
+
+    Rows are the brand people drive now, columns the brand they'd choose
+    next. The diagonal is loyalty (owners who prefer their own brand); the
+    rest shows where owners might go. People can name more than one
+    preferred brand, so a row doesn't add up to 100%. Each percentage is of
+    the drivers who were shown that brand, like the funnel.
+
+    Each cell is tested against the drivers of every other brand: "higher"
+    means this brand's owners lean towards that brand more than the rest of
+    the market does.
+
+    The rating summary has no current-brand column, so this reads the raw
+    tables; the response cache keeps repeats cheap. The current-brand filter
+    is ignored, because current brand is the rows.
+    """
+    f = dataclasses.replace(f, current_brands=())
+    qs, prefix = _ratings(f, "raw")
+    totals = _rating_totals("raw", f.weighted)
+    sums: dict[tuple[str, str], dict] = {}
+    grouped = qs.values(
+        r=F(f"{prefix}current_brand__slug"), c=F("rated_brand__slug")
+    ).annotate(**totals)
+    for row in grouped:
+        key = (row.pop("r"), row.pop("c"))
+        sums[key] = row
+
+    def describe(raw: dict) -> tuple[float | None, FunnelCounts]:
+        counts = _funnel_counts(raw, f.weighted) if raw else FunnelCounts(0, 0, 0, 0, 0)
+        return (_pct(counts.preferred, counts.base) if counts.shown else None), counts
+
+    brands = list(Brand.objects.values("slug", "name"))
+    slugs = [b["slug"] for b in brands]
+    column: dict[str, dict] = {}
+    for (_, c), raw in sums.items():
+        column[c] = _add(column.get(c, {}), raw)
+
+    cells = []
+    for r in slugs:
+        for c in slugs:
+            raw = sums.get((r, c), {})
+            value, counts = describe(raw)
+            sig = None
+            if raw:
+                rest_value, rest = describe(_add(column[c], raw, -1))
+                if value is not None and rest_value is not None:
+                    z = proportion_z(counts.preferred, counts.base, rest.preferred, rest.base)
+                    if is_significant(z, counts.shown, rest.shown):
+                        sig = "higher" if value > rest_value else "lower"
+            cells.append({
+                "current": r, "preferred": c, "value": value, "n": counts.shown,
+                "low_base": is_low_base(counts.shown), "sig": sig,
+            })
+
+    owners = {r: 0 for r in slugs}
+    for row in _respondents(f, "summary").values(r=F("current_brand__slug")).annotate(
+        people=Sum("respondents")
+    ):
+        owners[row["r"]] = row["people"] or 0
+    market = []
+    for c in slugs:
+        value, counts = describe(column.get(c, {}))
+        market.append({"brand": c, "value": value, "n": counts.shown})
+    own = {x["current"]: x["value"] for x in cells if x["current"] == x["preferred"]}
+    loyalty = [{"brand": b, "value": own.get(b), "owners": owners[b]} for b in slugs]
+    return {
+        "brands": brands,
+        "cells": cells,
+        "market": market,
+        "loyalty": loyalty,
+        "n": sum(owners.values()),
+        "source": "raw",
+    }
+
+
+def wave_bases() -> list[dict]:
+    """Per survey month: sample size, ratings, and how hard weighting had to work.
+
+    Weighting efficiency is the effective base as a share of the real one,
+    (Σw)² / Σw² / n. 100% means the sample already matched the population;
+    70% means weighting cost the equivalent of 30% of the interviews.
+    """
+    people = {
+        row["wave__month"]: row
+        for row in RespondentSummary.objects.values("wave__month").annotate(
+            n=Sum("respondents"), w=Sum("weight_sum"), w_sq=Sum("weight_sq_sum")
+        )
+    }
+    ratings = dict(
+        RatingSummary.objects.values("wave__month")
+        .annotate(shown=Sum("shown"))
+        .values_list("wave__month", "shown")
+    )
+    rows = []
+    for wave in Wave.objects.all():
+        row = people.get(wave.month, {})
+        n = row.get("n") or 0
+        effective = effective_base(row.get("w") or 0.0, row.get("w_sq") or 0.0)
+        rows.append({
+            "wave": wave.label,
+            "n": n,
+            "ratings": ratings.get(wave.month) or 0,
+            "effective_base": round(effective),
+            "efficiency_pct": _pct(effective, n),
+        })
+    return rows
+
+
 def respondents_queryset(f: MetricFilters) -> QuerySet:
     """Raw respondents behind the current filters, for the table view."""
     # select_related joins wave and brand in the same query (avoids N+1).

@@ -477,3 +477,59 @@ def test_audience(client):
     london = client.get("/api/audience/?region=london").json()
     assert 0 < london["share_pct"] < 100
     assert london["n"] < everyone["n"]
+
+
+def test_switching_endpoint(client):
+    body = client.get("/api/switching/").json()
+    assert body["cells"] and body["meta"]["source"] == "raw"
+    assert body["meta"]["n"] == SESSION_RESPONDENTS
+    assert client.get("/api/switching/?weighted=true").status_code == 200
+
+
+def test_waves_endpoint(client):
+    rows = client.get("/api/waves/").json()["data"]
+    assert rows[-1]["wave"] == "2026-11"
+    assert {"n", "ratings", "effective_base", "efficiency_pct"} <= rows[0].keys()
+
+
+def test_annotations_crud_and_privacy():
+    me, other = _visitor(), _visitor()
+    made = me.post(
+        "/api/annotations/", {"brand": "velora", "wave": "2026-03", "text": " Price rise "},
+        format="json",
+    )
+    assert made.status_code == 201
+    note = made.json()
+    assert (note["brand"], note["wave"], note["text"]) == ("velora", "2026-03", "Price rise")
+    market = me.post("/api/annotations/", {"wave": "2026-04", "text": "Fuel duty cut"},
+                     format="json").json()
+    assert market["brand"] is None
+
+    # A brand page sees its own notes and market-wide ones, not other brands'.
+    me.post("/api/annotations/", {"brand": "lumen", "wave": "2026-03", "text": "Ad"},
+            format="json")
+    listed = me.get("/api/annotations/?brand=velora").json()
+    assert [n["text"] for n in listed] == ["Price rise", "Fuel duty cut"]
+
+    assert other.get("/api/annotations/").json() == []
+    assert other.delete(f"/api/annotations/{note['id']}/").status_code == 404
+    edited = me.patch(f"/api/annotations/{note['id']}/", {"text": "Price rise (5%)"},
+                      format="json")
+    assert edited.json()["text"] == "Price rise (5%)"
+    assert me.delete(f"/api/annotations/{note['id']}/").status_code == 204
+
+
+@pytest.mark.parametrize(
+    "payload, field",
+    [
+        ({"wave": "2019-01", "text": "x"}, "wave"),
+        ({"wave": "March", "text": "x"}, "wave"),
+        ({"wave": "2026-03", "text": "  "}, "text"),
+        ({"wave": "2026-03", "text": "x" * 141}, "text"),
+        ({"brand": "nope", "wave": "2026-03", "text": "x"}, "brand"),
+    ],
+)
+def test_annotation_validation(payload, field):
+    response = _visitor().post("/api/annotations/", payload, format="json")
+    assert response.status_code == 400
+    assert field in response.json()

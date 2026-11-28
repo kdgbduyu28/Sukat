@@ -9,6 +9,7 @@ const PAGE_NAMES: Record<string, string> = {
   "/brands": "Brands",
   "/compare": "Compare",
   "/crosstab": "Crosstab",
+  "/switching": "Switching",
 };
 
 function pageName(path: string): string {

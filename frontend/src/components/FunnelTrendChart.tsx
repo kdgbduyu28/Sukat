@@ -1,6 +1,7 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useChartTheme } from "../chartTheme";
-import type { FunnelTrendRow } from "../types";
+import type { Annotation, FunnelTrendRow } from "../types";
+import { noteLines } from "./noteLines";
 import { describePoint, SignificanceNote, trendDot } from "./chartDots";
 
 const STAGES = [
@@ -10,7 +11,7 @@ const STAGES = [
 ] as const;
 
 /** One brand's funnel month by month; real moves in consideration are marked. */
-export function FunnelTrendChart({ rows }: { rows: FunnelTrendRow[] }) {
+export function FunnelTrendChart({ rows, notes }: { rows: FunnelTrendRow[]; notes?: Annotation[] }) {
   const theme = useChartTheme();
   const data = rows.map((row) => ({
     ...row,
@@ -35,6 +36,7 @@ export function FunnelTrendChart({ rows }: { rows: FunnelTrendRow[] }) {
               return [describePoint(value, item.payload as Record<string, unknown>, stage.key, "%"), name];
             }}
           />
+          {noteLines(notes, rows.map((r) => r.wave), theme)}
           <Legend wrapperStyle={{ fontSize: 12 }} />
           {STAGES.map((stage) => (
             <Line

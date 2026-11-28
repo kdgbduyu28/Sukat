@@ -23,6 +23,9 @@ The brands are invented and no respondent is a real person.
   across (say, consideration of a brand by age and region), each cell shaded
   and tested against the rest of the table, like the banner tables research
   teams live in.
+- **Loyalty and switching:** the brand people drive against the brand they'd
+  choose next. The diagonal is loyalty, and a cell is flagged when a brand's
+  owners lean towards a rival more than the rest of the market does.
 - **Movers:** brands whose consideration or NPS changed significantly since
   the previous month, at the top of the dashboard.
 - **Compare two groups:** for example under-35s against over-55s, or EV
@@ -45,6 +48,10 @@ The brands are invented and no respondent is a real person.
   and a listener writes the alerts.
 - **Audience size:** filters show roughly how many UK motorists the group
   represents, from its weighted share.
+- **Notes on months:** pin "price rise announced" to a month and it shows as
+  a numbered line on that brand's trend charts (or on every brand's).
+- **Data dictionary:** every question and code, and each month's sample
+  size, effective base and weighting efficiency.
 - **Print / PDF brand reports** and a public **How it works** page.
 - **Monthly data import:** upload a new survey month as CSV in the Django
   admin. The whole file is validated first, then bulk-loaded with `COPY`,

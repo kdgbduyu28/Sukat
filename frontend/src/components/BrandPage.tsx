@@ -1,13 +1,14 @@
 import { useChartTheme } from "../chartTheme";
 import { ApiError } from "../api";
 import { buildQuery } from "../filters";
-import { useApi, useDebounced, useLabels, useUrlFilters, useWatchlist } from "../hooks";
+import { useAnnotations, useApi, useDebounced, useLabels, useUrlFilters, useWatchlist } from "../hooks";
 import { linkProps, useLocation, useSetParams } from "../router";
 import type { BrandPage as BrandPageData, Meta } from "../types";
 import { DIMENSIONS } from "../dimensions";
 import { FilterBar } from "./FilterBar";
 import { FunnelTrendChart } from "./FunnelTrendChart";
 import { SignificantBadge } from "./LowBaseBadge";
+import { NotesPanel } from "./NotesPanel";
 import { NpsTrendChart } from "./NpsTrendChart";
 import { OwnersPanel } from "./OwnersPanel";
 import { Panel } from "./Panel";
@@ -26,6 +27,8 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
   const by = DIMENSIONS.find((d) => d.value === params.get("by")) ?? DIMENSIONS[3];
   const { brands: watched, watch, unwatch } = useWatchlist();
   const watching = watched.includes(slug);
+  const annotations = useAnnotations(slug);
+  const notes = annotations.notes;
 
   if (page.error instanceof ApiError && page.error.status === 404) {
     return (
@@ -111,7 +114,7 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
             }
           }
         >
-          {data && (data.funnel_trend.data.length ? <FunnelTrendChart rows={data.funnel_trend.data} /> : <Empty />)}
+          {data && (data.funnel_trend.data.length ? <FunnelTrendChart rows={data.funnel_trend.data} notes={notes} /> : <Empty />)}
         </Panel>
 
         <Panel
@@ -129,7 +132,7 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
         >
           {data &&
             (data.nps_trend.data.length ? (
-              <NpsTrendChart rows={data.nps_trend.data} brands={[slug]} colors={{ [slug]: theme.series[0] }} brandName={() => name} />
+              <NpsTrendChart rows={data.nps_trend.data} brands={[slug]} colors={{ [slug]: theme.series[0] }} brandName={() => name} notes={notes} />
             ) : (
               <Empty />
             ))}
@@ -186,6 +189,8 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
             </ul>
           )}
         </Panel>
+
+        <NotesPanel name={name} slug={slug} waves={meta.waves} notes={annotations} />
       </div>
     </>
   );

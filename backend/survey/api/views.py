@@ -18,6 +18,7 @@ from datetime import timedelta
 from secrets import token_hex
 
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.http import QueryDict, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
@@ -34,9 +35,12 @@ from rest_framework.views import APIView
 from .. import metrics
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..alerts import check_latest_for
-from ..models import Brand, Notification, SavedView, Wave, WatchedBrand
+from ..models import Annotation, Brand, Notification, SavedView, Wave, WatchedBrand
 from .caching import cached_response
 from .serializers import (
+    AnnotationSerializer,
+    SwitchingSerializer,
+    WavesSerializer,
     AudienceSerializer,
     MeSerializer,
     NotificationsSerializer,
@@ -556,3 +560,55 @@ class AudienceView(APIView):
     def get(self, request):
         filters, _ = _filters(request.query_params)
         return cached_response(request, lambda: metrics.audience(filters))
+
+
+# --- switching, notes, data dictionary -------------------------------------------
+
+
+@extend_schema(parameters=[MetricFilterSerializer], responses=SwitchingSerializer)
+class SwitchingView(APIView):
+    """For each brand's drivers, the share who prefer each brand: loyalty and switching."""
+
+    def get(self, request):
+        filters, _ = _filters(request.query_params)
+
+        def compute():
+            result, query_ms = _timed(lambda: metrics.switching(filters))
+            meta = _plain_meta(result.pop("n"), result.pop("source"), query_ms, filters.weighted)
+            return {**result, "meta": meta}
+
+        return cached_response(request, compute)
+
+
+@extend_schema(
+    parameters=[OpenApiParameter("brand", str, description="Notes for this brand page.")]
+)
+class AnnotationViewSet(viewsets.ModelViewSet):
+    """Your notes pinned to survey months.
+
+    `?brand=<slug>` lists that brand's notes plus the market-wide ones (no
+    brand), which is what a brand page shows. Like saved views, only your
+    own notes are ever visible.
+    """
+
+    serializer_class = AnnotationSerializer
+    pagination_class = None  # at most Annotation.MAX_PER_USER rows
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self):
+        mine = Annotation.objects.filter(owner=self.request.user).select_related("brand", "wave")
+        brand = self.request.query_params.get("brand")
+        if brand and self.action == "list":
+            mine = mine.filter(Q(brand__slug=brand) | Q(brand__isnull=True))
+        return mine
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+
+@extend_schema(responses=WavesSerializer)
+class WavesView(APIView):
+    """Each survey month's sample size, ratings and weighting efficiency."""
+
+    def get(self, request):
+        return cached_response(request, lambda: {"data": metrics.wave_bases()})
