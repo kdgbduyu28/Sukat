@@ -10,3 +10,12 @@ describe("toCsv", () => {
     expect(toCsv([["=1+1", "@cmd", -12.5, null]])).toBe("'=1+1,'@cmd,-12.5,\r\n");
   });
 });
+
+describe("formatBytes", () => {
+  it("picks a readable unit", async () => {
+    const { formatBytes } = await import("../components/SystemPage");
+    expect(formatBytes(512)).toBe("512 B");
+    expect(formatBytes(240_123_456)).toBe("229 MB");
+    expect(formatBytes(1.5 * 1024 ** 3)).toBe("1.5 GB");
+  });
+});

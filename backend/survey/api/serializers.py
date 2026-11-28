@@ -697,3 +697,30 @@ class SampleSizeSerializer(serializers.Serializer):
     detectable = serializers.FloatField(allow_null=True, help_text="Smallest change n can flag.")
     efficiency = serializers.FloatField()
     curve = serializers.ListField(child=serializers.DictField(), help_text="[{n, detectable}]")
+
+
+# --- system status --------------------------------------------------------------
+
+
+class SystemTableSerializer(serializers.Serializer):
+    table = serializers.CharField()
+    label = serializers.CharField()
+    rows = serializers.IntegerField(help_text="Postgres' estimate (exact after ANALYZE).")
+    size_bytes = serializers.IntegerField(help_text="Including indexes.")
+
+
+class SystemImportSerializer(serializers.Serializer):
+    month = serializers.CharField()
+    status = serializers.CharField()
+    rows = serializers.IntegerField()
+    seconds = serializers.FloatField()
+    created_at = serializers.DateTimeField()
+
+
+class SystemSerializer(serializers.Serializer):
+    database = serializers.DictField()
+    tables = SystemTableSerializer(many=True)
+    data = serializers.DictField()
+    summaries = serializers.DictField()
+    imports = SystemImportSerializer(many=True)
+    cache = serializers.DictField()

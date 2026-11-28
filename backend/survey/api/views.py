@@ -36,9 +36,11 @@ from ..alerts import check_latest_for
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..insights import insights
 from ..models import Annotation, Brand, Notification, SavedView, WatchedBrand, Wave
+from ..system import status as system_status
 from ..verbatims import verbatims
 from .caching import cached_response
 from .serializers import (
+    SystemSerializer,
     SampleSizeParams,
     SampleSizeSerializer,
     AnnotationSerializer,
@@ -729,3 +731,14 @@ class SampleSizeView(APIView):
                 ],
             }
         )
+
+
+@extend_schema(responses=SystemSerializer)
+class SystemView(APIView):
+    """Database and table sizes, the last summary build, recent imports, cache counters.
+
+    Never cached: it reports the cache itself.
+    """
+
+    def get(self, request):
+        return Response(SystemSerializer(system_status()).data)

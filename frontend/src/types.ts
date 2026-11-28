@@ -355,3 +355,12 @@ export interface SampleSize {
   efficiency: number;
   curve: { n: number; detectable: number | null }[];
 }
+
+export interface SystemStatus {
+  database: { size_bytes: number; postgres: string; engine: string };
+  tables: { table: string; label: string; rows: number; size_bytes: number }[];
+  data: { waves: number; latest_wave: string | null; respondents: number };
+  summaries: { version: number; built_at: string | null; respondent_rows: number; rating_rows: number };
+  imports: { month: string; status: string; rows: number; seconds: number; created_at: string }[];
+  cache: { hits: number; misses: number; not_modified: number; hit_rate_pct: number | null; backend: string };
+}

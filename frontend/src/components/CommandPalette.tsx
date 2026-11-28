@@ -22,6 +22,7 @@ const PAGES: Item[] = [
   { label: "Data dictionary", hint: "Page", to: "/data" },
   { label: "Sample size calculator", hint: "Tool", to: "/data#sample-size" },
   { label: "Use the API (token and examples)", hint: "Page", to: "/developers" },
+  { label: "System: tables, cache, imports", hint: "Page", to: "/system" },
   { label: "How it works", hint: "Page", to: "/about" },
 ];
 

@@ -33,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         filters.set(key, value);
       }
     }
-    const query = ["/compare", "/saved", "/data", "/developers"].includes(to) ? "" : filters.toString();
+    const query = ["/compare", "/saved", "/data", "/developers", "/system"].includes(to) ? "" : filters.toString();
     return query ? `${to}?${query}` : to;
   };
 
@@ -55,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </a>
         <PaletteButton />
-        {!["/saved", "/data", "/developers"].includes(path) && <SaveViewButton />}
+        {!["/saved", "/data", "/developers", "/system"].includes(path) && <SaveViewButton />}
         <NotificationBell />
         <button
           type="button"
@@ -106,7 +106,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.{" "}
         <a {...linkProps("/about")} className="link">How it works</a> ·{" "}
         <a {...linkProps("/data")} className="link">Data dictionary</a> ·{" "}
-        <a {...linkProps("/developers")} className="link">Use the API</a>
+        <a {...linkProps("/developers")} className="link">Use the API</a> ·{" "}
+        <a {...linkProps("/system")} className="link">System</a>
       </footer>
     </div>
     </>

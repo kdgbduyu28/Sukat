@@ -18,6 +18,7 @@ urlpatterns = [
     path("audience/", views.AudienceView.as_view(), name="audience"),
     path("auth/token/", views.TokenLoginView.as_view(), name="token"),
     path("auth/demo/", views.DemoLoginView.as_view(), name="demo-login"),
+    path("system/", views.SystemView.as_view(), name="system"),
     path("health/", views.HealthView.as_view(), name="health"),
     path("meta/", views.MetaView.as_view(), name="meta"),
     path("metrics/brand-nps/", views.BrandNpsView.as_view(), name="brand-nps"),

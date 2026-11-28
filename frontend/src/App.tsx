@@ -18,6 +18,7 @@ import { Dashboard } from "./components/Dashboard";
 import { Login } from "./components/Login";
 import { SavedPage } from "./components/SavedPage";
 import { SwitchingPage } from "./components/SwitchingPage";
+import { SystemPage } from "./components/SystemPage";
 import { useMeta } from "./hooks";
 import { linkProps, useLocation } from "./router";
 
@@ -41,6 +42,7 @@ function Pages() {
   if (path === "/market") return <MarketPage meta={meta.data} />;
   if (path === "/insights") return <InsightsPage meta={meta.data} />;
   if (path === "/switching") return <SwitchingPage meta={meta.data} />;
+  if (path === "/system") return <SystemPage />;
   if (path === "/developers") return <DevelopersPage />;
   if (path === "/data") return <DataPage meta={meta.data} />;
   if (path === "/saved") return <SavedPage />;

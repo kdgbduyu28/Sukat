@@ -595,3 +595,24 @@ def test_sample_size_tool(client):
     assert 0 < client.get("/api/tools/sample-size/").json()["efficiency"] <= 100
     assert client.get("/api/tools/sample-size/?p=0").status_code == 400
     assert client.get("/api/tools/sample-size/?power=50").status_code == 400
+
+
+def test_server_timing_and_cache_counters(client):
+    from survey.api import caching
+
+    caching.COUNTS.clear()
+    first = client.get("/api/metrics/funnel/?region=scotland")
+    assert 'cache;desc="miss"' in first["Server-Timing"] and "app;dur=" in first["Server-Timing"]
+    second = client.get("/api/metrics/funnel/?region=scotland")
+    assert 'cache;desc="hit"' in second["Server-Timing"]
+    assert caching.stats() == {"hits": 1, "misses": 1, "not_modified": 0, "hit_rate_pct": 50.0}
+
+
+def test_system_status(client):
+    body = client.get("/api/system/").json()
+    assert body["data"]["respondents"] == SESSION_RESPONDENTS
+    assert body["data"]["latest_wave"] == "2026-11"
+    tables = {t["table"]: t for t in body["tables"]}
+    assert tables["survey_respondent"]["size_bytes"] > 0
+    assert body["summaries"]["version"] > 0
+    assert body["database"]["engine"] == "PostgreSQL"

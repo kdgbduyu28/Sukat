@@ -101,7 +101,10 @@ and fall back to the raw tables only when a summary can't answer (and say so).
 Answers are **cached** under a data version that every summary rebuild bumps,
 so repeat questions skip the database and new data is never served stale.
 The same key is sent as an **ETag**: a browser that already has an answer
-gets `304 Not Modified` with no body until new data lands.
+gets `304 Not Modified` with no body until new data lands. Every answer also
+carries a `Server-Timing` header (compute time, cache hit or miss), and a
+**System** page shows table sizes, the last summary build, imports and the
+cache hit rate.
 On the 1M dataset the brand funnel takes 44 ms instead of 707 ms, and
 consideration by age 7 ms instead of 438 ms. An "Under the hood" strip on the
 dashboard shows which tables answered and how long each query took, and a

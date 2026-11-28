@@ -139,7 +139,7 @@ STORAGES = {
 CORS_ALLOWED_ORIGINS = _list("SUKAT_CORS_ORIGINS", "http://localhost:5173")
 CORS_EXPOSE_HEADERS = [
     "X-Total-Count", "X-Truncated",  # read by the CSV export
-    "ETag", "X-Cache",
+    "ETag", "X-Cache", "Server-Timing",
 ]
 # The browser revalidates cached answers with If-None-Match (see api/caching.py).
 CORS_ALLOW_HEADERS = [*default_headers, "if-none-match"]
