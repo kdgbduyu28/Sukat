@@ -666,3 +666,34 @@ class SampleBalanceSerializer(serializers.Serializer):
     wave = serializers.CharField(allow_null=True)
     rows = SampleBalanceRowSerializer(many=True)
     n = serializers.IntegerField()
+
+
+# --- planning tool --------------------------------------------------------------
+
+
+class SampleSizeParams(serializers.Serializer):
+    p = serializers.FloatField(
+        min_value=1, max_value=99, default=30, help_text="Expected level, in %, e.g. 30."
+    )
+    change = serializers.FloatField(
+        min_value=0.5, max_value=50, default=5, help_text="Change to detect, in points."
+    )
+    n = serializers.IntegerField(
+        min_value=10, max_value=1_000_000, default=1000, help_text="People per group you have."
+    )
+    confidence = serializers.ChoiceField([90, 95, 99], default=95)
+    power = serializers.ChoiceField([80, 90], default=80)
+    efficiency = serializers.FloatField(
+        min_value=10, max_value=100, required=False,
+        help_text="Weighting efficiency in %; the latest survey month's if left out.",
+    )
+
+
+class SampleSizeSerializer(serializers.Serializer):
+    needed = serializers.IntegerField(allow_null=True, help_text="People per group, unweighted.")
+    needed_weighted = serializers.IntegerField(
+        allow_null=True, help_text="Interviews per group once weighting's cost is allowed for."
+    )
+    detectable = serializers.FloatField(allow_null=True, help_text="Smallest change n can flag.")
+    efficiency = serializers.FloatField()
+    curve = serializers.ListField(child=serializers.DictField(), help_text="[{n, detectable}]")

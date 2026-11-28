@@ -38,6 +38,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
+    <>
+    <a
+      href="#main"
+      className="sr-only rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50"
+    >
+      Skip to content
+    </a>
     <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-4 print:max-w-none print:p-0">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
         <a {...linkProps("/")} className="mr-auto flex items-center gap-2">
@@ -59,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {dark ? "☀︎" : "☾"}
         </button>
-        <nav className="order-last flex w-full gap-1 overflow-x-auto text-sm sm:order-none sm:w-auto">
+        <nav aria-label="Main" className="order-last flex w-full gap-1 overflow-x-auto text-sm sm:order-none sm:w-auto">
           {NAV.map((item) => (
             <a
               key={item.to}
@@ -91,7 +98,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </nav>
       </header>
-      {children}
+      <main id="main" tabIndex={-1} className="space-y-4 outline-none">
+        {children}
+      </main>
       <CommandPalette />
       <footer className="muted pb-4 pt-2 text-center text-xs print:hidden">
         All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.{" "}
@@ -100,5 +109,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <a {...linkProps("/developers")} className="link">Use the API</a>
       </footer>
     </div>
+    </>
   );
 }

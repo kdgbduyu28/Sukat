@@ -582,3 +582,16 @@ def test_confidence_param(client):
     assert client.get("/api/metrics/nps-trend/?confidence=80").status_code == 400
     assert client.get("/api/compare/?confidence=90").status_code == 200
     assert client.get("/api/compare/?confidence=50").status_code == 400
+
+
+def test_sample_size_tool(client):
+    body = client.get("/api/tools/sample-size/?p=50&change=5&n=1570&efficiency=80").json()
+    assert body["needed"] == 1570 and body["needed_weighted"] == 1963
+    assert abs(body["detectable"] - 5) <= 0.1
+    sizes = [point["n"] for point in body["curve"]]
+    assert sizes == sorted(sizes)
+    detectable = [point["detectable"] for point in body["curve"]]
+    assert detectable == sorted(detectable, reverse=True)  # more people, smaller changes
+    assert 0 < client.get("/api/tools/sample-size/").json()["efficiency"] <= 100
+    assert client.get("/api/tools/sample-size/?p=0").status_code == 400
+    assert client.get("/api/tools/sample-size/?power=50").status_code == 400

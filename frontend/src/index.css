@@ -30,6 +30,24 @@ body {
   }
 }
 
+/* A clear ring for keyboard users only (mouse clicks don't show it). */
+:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* People who ask their system for less motion get none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Recharts draws a focus box around a clicked chart; it's noise here. */
 .recharts-wrapper *:focus {
   outline: none;

@@ -56,3 +56,16 @@ def test_confidence_levels():
     assert not is_significant(1.8, 100, 100, 95)
     assert not is_significant(2.2, 100, 100, 99)
     assert proportion_moe(50, 100, 90) < proportion_moe(50, 100) < proportion_moe(50, 100, 99)
+
+
+def test_sample_size_and_detectable_change_are_inverses():
+    from survey.stats import detectable_change, sample_size_for, with_design_effect
+
+    # The textbook case: 50% vs 55% at 95% / 80% power: (1.96 + 0.84)² · 0.5 / 0.05².
+    assert sample_size_for(50, 5) == 1570
+    n = sample_size_for(30, 4)
+    assert abs(detectable_change(30, n) - 4) <= 0.1
+    assert sample_size_for(30, 4, power=90) > n
+    assert sample_size_for(30, 4, confidence=99) > n
+    assert with_design_effect(1000, 80) == 1250
+    assert sample_size_for(0, 4) is None and detectable_change(30, 0) is None

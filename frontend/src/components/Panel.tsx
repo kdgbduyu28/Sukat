@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { downloadCsv, slugify } from "../csv";
 import type { EnvelopeMeta } from "../types";
 import { LowBaseBadge } from "./LowBaseBadge";
@@ -23,18 +23,31 @@ interface Props {
 /** A dashboard card: title, base size warning, chart or table, CSV export and errors. */
 export function Panel({ title, subtitle, meta, loading, error, controls, table, className = "", children }: Props) {
   const [showTable, setShowTable] = useState(false);
+  const headingId = useId();
   return (
-    <section className={`card flex min-w-0 flex-col print:break-inside-avoid print:shadow-none ${className}`}>
+    <section
+      className={`card flex min-w-0 flex-col print:break-inside-avoid print:shadow-none ${className}`}
+      aria-labelledby={headingId}
+      aria-busy={loading || undefined}
+    >
       <header className="mb-3 flex flex-wrap items-start gap-2">
         <div className="mr-auto min-w-0">
-          <h2 className="font-semibold">{title}</h2>
+          <h2 id={headingId} className="font-semibold">{title}</h2>
           {subtitle && <p className="muted text-xs">{subtitle}</p>}
         </div>
         {meta && <LowBaseBadge n={meta.n} />}
-        {loading && <span className="muted text-xs">Updating…</span>}
+        <span className="muted text-xs" role="status" aria-live="polite">
+          {loading ? "Updating…" : ""}
+        </span>
         {table && (
           <span className="flex gap-2 print:hidden">
-            <button type="button" onClick={() => setShowTable((v) => !v)} className="link text-xs">
+            <button
+              type="button"
+              onClick={() => setShowTable((v) => !v)}
+              className="link text-xs"
+              aria-pressed={showTable}
+              aria-label={showTable ? `Show ${title} as a chart` : `Show ${title} as a table`}
+            >
               {showTable ? "Chart" : "Table"}
             </button>
             <button
@@ -42,6 +55,7 @@ export function Panel({ title, subtitle, meta, loading, error, controls, table, 
               onClick={() => downloadCsv(`sukat-${slugify(title)}.csv`, [table.columns, ...table.rows])}
               className="link text-xs"
               title="Download this panel's numbers as CSV"
+              aria-label={`Download ${title} as CSV`}
             >
               CSV
             </button>
@@ -50,7 +64,7 @@ export function Panel({ title, subtitle, meta, loading, error, controls, table, 
       </header>
       {controls && <div className="mb-3 flex flex-wrap gap-2 print:hidden">{controls}</div>}
       {error ? (
-        <p className="text-sm text-red-600 dark:text-red-400">Couldn't load this panel. {describeError(error)}</p>
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">Couldn't load this panel. {describeError(error)}</p>
       ) : showTable && table ? (
         <div className="max-h-80 overflow-auto">
           <table className="w-full text-left text-sm">

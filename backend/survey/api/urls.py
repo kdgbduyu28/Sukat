@@ -28,6 +28,7 @@ urlpatterns = [
     path("insights/", views.InsightsView.as_view(), name="insights"),
     path("switching/", views.SwitchingView.as_view(), name="switching"),
     path("waves/", views.WavesView.as_view(), name="waves"),
+    path("tools/sample-size/", views.SampleSizeView.as_view(), name="sample-size"),
     path("waves/sample/", views.SampleBalanceView.as_view(), name="sample-balance"),
     path("movers/", views.MoversView.as_view(), name="movers"),
     path("respondents/export/", views.RespondentExportView.as_view(), name="respondents-export"),

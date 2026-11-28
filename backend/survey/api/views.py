@@ -31,7 +31,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .. import metrics
+from .. import metrics, stats
 from ..alerts import check_latest_for
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..insights import insights
@@ -39,6 +39,8 @@ from ..models import Annotation, Brand, Notification, SavedView, WatchedBrand, W
 from ..verbatims import verbatims
 from .caching import cached_response
 from .serializers import (
+    SampleSizeParams,
+    SampleSizeSerializer,
     AnnotationSerializer,
     AudienceSerializer,
     BrandNpsRowSerializer,
@@ -696,3 +698,34 @@ class SampleBalanceView(APIView):
             if wave is None:
                 raise NotFound(f"{month:%Y-%m} isn't a loaded survey month.")
         return cached_response(request, lambda: metrics.sample_balance(wave))
+
+
+CURVE_SIZES = (50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000)
+
+
+@extend_schema(parameters=[SampleSizeParams], responses=SampleSizeSerializer)
+class SampleSizeView(APIView):
+    """Plan a survey: people needed to flag a change, and the smallest change n can flag."""
+
+    def get(self, request):
+        params = SampleSizeParams(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        v = params.validated_data
+        confidence, power = int(v["confidence"]), int(v["power"])
+        efficiency = v.get("efficiency")
+        if efficiency is None:
+            months = metrics.wave_bases()
+            efficiency = months[-1]["efficiency_pct"] if months and months[-1]["n"] else 100.0
+        needed = stats.sample_size_for(v["p"], v["change"], confidence, power)
+        return Response(
+            {
+                "needed": needed,
+                "needed_weighted": stats.with_design_effect(needed, efficiency) if needed else None,
+                "detectable": stats.detectable_change(v["p"], v["n"], confidence, power),
+                "efficiency": efficiency,
+                "curve": [
+                    {"n": n, "detectable": stats.detectable_change(v["p"], n, confidence, power)}
+                    for n in CURVE_SIZES
+                ],
+            }
+        )

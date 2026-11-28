@@ -347,3 +347,11 @@ export interface SampleBalance {
   rows: SampleBalanceRow[];
   n: number;
 }
+
+export interface SampleSize {
+  needed: number | null;
+  needed_weighted: number | null;
+  detectable: number | null;
+  efficiency: number;
+  curve: { n: number; detectable: number | null }[];
+}

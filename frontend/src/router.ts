@@ -21,10 +21,17 @@ const snapshot = () => window.location.pathname + window.location.search;
 
 /** Go to another page (adds a history entry). */
 export function navigate(to: string) {
-  if (to === snapshot()) return;
-  window.history.pushState(null, "", to);
-  window.scrollTo(0, 0);
-  notify();
+  const [target, hash] = to.split("#");
+  if (target !== snapshot()) {
+    window.history.pushState(null, "", to);
+    notify();
+  }
+  if (hash) {
+    // After React has drawn the page, bring the anchored section into view.
+    requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ block: "start" }));
+  } else {
+    window.scrollTo(0, 0);
+  }
 }
 
 export interface Location {

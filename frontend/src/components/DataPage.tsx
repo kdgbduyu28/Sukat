@@ -2,6 +2,7 @@ import { useApi } from "../hooks";
 import type { Meta, Option, WaveBase } from "../types";
 import { Panel } from "./Panel";
 import { SampleBalancePanel } from "./SampleBalancePanel";
+import { SampleSizePanel } from "./SampleSizePanel";
 
 const QUESTIONS: { field: string; question: string; answers: string; meta?: keyof Meta }[] = [
   { field: "age_band", question: "Which age group are you in?", answers: "One band", meta: "age_bands" },
@@ -63,6 +64,10 @@ export function DataPage({ meta }: { meta: Meta }) {
       </Panel>
 
       <SampleBalancePanel meta={meta} />
+
+      <div id="sample-size" className="scroll-mt-4">
+        <SampleSizePanel />
+      </div>
 
       <Panel
         title="Survey months"

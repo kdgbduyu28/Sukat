@@ -20,6 +20,7 @@ const PAGES: Item[] = [
   { label: "Comments: what people say", hint: "Page", to: "/comments" },
   { label: "Saved views", hint: "Page", to: "/saved" },
   { label: "Data dictionary", hint: "Page", to: "/data" },
+  { label: "Sample size calculator", hint: "Tool", to: "/data#sample-size" },
   { label: "Use the API (token and examples)", hint: "Page", to: "/developers" },
   { label: "How it works", hint: "Page", to: "/about" },
 ];

@@ -83,6 +83,12 @@ The brands are invented and no respondent is a real person.
   weighted, and the summaries are rebuilt. Every upload is logged.
 - **CSV export:** from any chart, and up to 10,000 respondents streamed from
   the API.
+- **Sample size calculator:** people needed to flag a change of a given size,
+  the smallest change a sample can flag (at a chosen confidence and power),
+  and the extra interviews weighting costs, from the latest weighting efficiency.
+- **Accessible:** every chart has a table view, keyboard focus is visible, a
+  skip link jumps past the navigation, loading is announced to screen
+  readers, and reduced-motion settings are respected.
 - **Phones and dark mode.**
 
 ## Built for speed on big tables
