@@ -10,6 +10,7 @@ from datetime import datetime
 
 from django.core.management.base import BaseCommand, CommandError
 
+from survey.comments import generate_comment
 from survey.seed import BRANDS, WAVES, generate_respondent
 
 LEVEL = {(False, False, False): "0", (True, False, False): "1",
@@ -35,10 +36,11 @@ class Command(BaseCommand):
         progress = months_in / (len(WAVES) - 1)
 
         rng = random.Random(seed)
+        comment_rng = random.Random(seed + 1)
         slugs = [slug for slug, _ in BRANDS]
         writer = csv.writer(sys.stdout)
         writer.writerow(["age_band", "gender", "region", "fuel_type", "current_brand",
-                         "intent", "nps", "satisfaction", *slugs])
+                         "intent", "nps", "satisfaction", "comment", *slugs])
         for _ in range(respondents):
             person = generate_respondent(rng, progress, after_velora_drop=True)
             cells = dict.fromkeys(slugs, "")
@@ -47,5 +49,9 @@ class Command(BaseCommand):
             writer.writerow([
                 person.age_band, person.gender, person.region, person.fuel_type,
                 slugs[person.current_brand - 1], person.intent, person.nps, person.satisfaction,
+                generate_comment(
+                    comment_rng, person.nps, person.age_band, person.fuel_type,
+                    BRANDS[person.current_brand - 1][1],
+                ) or "",
                 *cells.values(),
             ])

@@ -9,6 +9,7 @@ import { FilterBar } from "./FilterBar";
 import { FunnelTrendChart } from "./FunnelTrendChart";
 import { SignificantBadge } from "./LowBaseBadge";
 import { NotesPanel } from "./NotesPanel";
+import { OwnerQuotes } from "./OwnerQuotes";
 import { NpsTrendChart } from "./NpsTrendChart";
 import { OwnersPanel } from "./OwnersPanel";
 import { Panel } from "./Panel";
@@ -214,6 +215,8 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
             </ul>
           )}
         </Panel>
+
+        <OwnerQuotes meta={meta} slug={slug} name={name} filters={debounced} />
 
         <NotesPanel name={name} slug={slug} waves={meta.waves} notes={annotations} />
       </div>

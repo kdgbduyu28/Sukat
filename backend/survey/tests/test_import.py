@@ -82,3 +82,28 @@ def test_not_utf8_is_rejected():
     job = import_wave(NEW_MONTH, "age_band\nÄ".encode("latin-1"), "latin.csv")
     assert job.status == ImportJob.Status.FAILED
     assert "UTF-8" in job.errors[0]
+
+
+def test_comments_are_imported_and_coded():
+    from survey.models import Comment
+
+    job = import_wave(NEW_MONTH, _sample(400), "wave.csv")
+    assert job.status == ImportJob.Status.DONE, job.errors
+    loaded = Comment.objects.filter(respondent__wave__month=NEW_MONTH)
+    assert 50 < loaded.count() < 150  # about a quarter answer the open question
+    assert not loaded.filter(text="").exists()
+    assert set(loaded.values_list("theme", flat=True)) <= set(Comment.Theme.values)
+
+
+def test_comment_column_is_optional_and_checked():
+    rows = list(csv.reader(io.StringIO(_sample(5).decode())))
+    header = rows[0]
+    rows[2][header.index("comment")] = "x" * 301
+    text = "\n".join(",".join(f'"{c}"' for c in row) for row in rows)
+    _, errors = parse_wave_csv(text, _brands())
+    assert errors == ["Row 3: comment is over 300 characters."]
+
+    i = header.index("comment")
+    without = "\n".join(",".join(row[:i] + row[i + 1:]) for row in rows)
+    parsed, errors = parse_wave_csv(without, _brands())
+    assert not errors and len(parsed) == 5

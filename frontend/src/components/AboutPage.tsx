@@ -96,6 +96,19 @@ export function AboutPage() {
         </p>
       </Section>
 
+      <Section title="What people say">
+        <p>
+          A quarter of respondents explain their score in words. Each answer is <b>coded</b> into a theme (price,
+          reliability, range and charging…) by keyword rules, the same rules for generated and imported comments, so
+          themes can be counted and compared by the NPS of the people who raised them.
+        </p>
+        <p>
+          Search uses <b>Postgres full-text search</b>: English stemming ("charged" finds "charging"), web syntax
+          (<code>charging -winter</code>, <code>"sat nav"</code>), ranked results, and a GIN index so it doesn't read
+          every comment.
+        </p>
+      </Section>
+
       <Section title="Speed">
         <p>
           Dashboards read <b>summary tables</b>: counts and weighted sums per month × brand × age × gender × region ×

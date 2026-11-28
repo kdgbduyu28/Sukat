@@ -14,6 +14,8 @@ raw and summary querysets alike.
 """
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector
 from django.db import models
 
 from .choices import AgeBand, FuelType, Gender, IntentWindow, Region
@@ -302,3 +304,40 @@ class Annotation(models.Model):
 
     def __str__(self):
         return f"{self.wave}: {self.text}"
+
+
+class Comment(models.Model):
+    """A respondent's open-ended answer: "What's the main reason for your score?"
+
+    `theme` is the coded topic (comments.code_comment). Searching uses
+    Postgres full-text search: a GIN index on the text's tsvector, so a
+    search over hundreds of thousands of comments doesn't scan them all.
+    Queries must use the same expression (`SEARCH_VECTOR`) to hit the index.
+    """
+
+    class Theme(models.TextChoices):
+        RELIABILITY = "reliability", "Reliability"
+        PRICE = "price", "Price and running costs"
+        COMFORT = "comfort", "Comfort and space"
+        TECH = "tech", "Tech and infotainment"
+        RANGE = "range", "Range and charging"
+        DEALER = "dealer", "Dealer and service"
+        OTHER = "other", "Other"
+
+    respondent = models.OneToOneField(
+        Respondent, on_delete=models.CASCADE, primary_key=True, related_name="comment"
+    )
+    text = models.CharField(max_length=300)
+    theme = models.CharField(max_length=16, choices=Theme.choices)
+
+    class Meta:
+        indexes = [
+            GinIndex(SearchVector("text", config="english"), name="comment_search"),
+            models.Index(fields=["theme"], name="comment_theme"),
+        ]
+
+    def __str__(self):
+        return self.text[:60]
+
+
+SEARCH_VECTOR = SearchVector("text", config="english")

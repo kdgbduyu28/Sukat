@@ -24,6 +24,7 @@ urlpatterns = [
     path("brands/<slug:slug>/", views.BrandPageView.as_view(), name="brand"),
     path("compare/", views.CompareView.as_view(), name="compare"),
     path("crosstab/", views.CrosstabView.as_view(), name="crosstab"),
+    path("verbatims/", views.VerbatimsView.as_view(), name="verbatims"),
     path("insights/", views.InsightsView.as_view(), name="insights"),
     path("switching/", views.SwitchingView.as_view(), name="switching"),
     path("waves/", views.WavesView.as_view(), name="waves"),

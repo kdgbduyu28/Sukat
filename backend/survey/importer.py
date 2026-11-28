@@ -16,6 +16,8 @@ File format: one row per respondent.
   blank = not shown, 0 = shown but not aware, 1 = aware,
   2 = would consider, 3 = prefer (each level includes the ones before it)
 * the respondent's own brand must be shown and at least "aware"
+* an optional `comment` column holds the open-ended answer (up to 300
+  characters); it's coded into a theme on the way in
 
 `python manage.py sample_wave_csv --month 2026-12` writes a valid example.
 """
@@ -31,6 +33,7 @@ from datetime import date
 from django.db import connection, transaction
 
 from .choices import AgeBand, FuelType, Gender, IntentWindow, Region
+from .comments import MAX_LENGTH as COMMENT_MAX, code_comment
 from .models import Brand, ImportJob, Wave
 from .signals import wave_loaded
 from .summaries import rebuild_summaries
@@ -44,6 +47,7 @@ PROFILE_COLUMNS = {
     "intent": IntentWindow.values,
 }
 OTHER_COLUMNS = ["current_brand", "nps", "satisfaction"]
+OPTIONAL_COLUMNS = ["comment"]
 RATING_LEVELS = {"0": (False, False, False), "1": (True, False, False),
                  "2": (True, True, False), "3": (True, True, True)}
 MAX_ERRORS = 20  # enough to see the pattern without flooding the page
@@ -57,6 +61,7 @@ class ImportRow:
     nps: int
     satisfaction: int
     ratings: list[tuple[int, bool, bool, bool]]  # (brand id, aware, considered, preferred)
+    comment: str = ""
 
 
 def parse_wave_csv(text: str, brands: dict[str, int]) -> tuple[list[ImportRow], list[str]]:
@@ -66,7 +71,7 @@ def parse_wave_csv(text: str, brands: dict[str, int]) -> tuple[list[ImportRow], 
     missing = [c for c in [*PROFILE_COLUMNS, *OTHER_COLUMNS] if c not in header]
     if missing:
         return [], [f"Missing column(s): {', '.join(missing)}."]
-    known = set(PROFILE_COLUMNS) | set(OTHER_COLUMNS) | set(brands)
+    known = set(PROFILE_COLUMNS) | set(OTHER_COLUMNS) | set(OPTIONAL_COLUMNS) | set(brands)
     unknown = [c for c in header if c not in known]
     if unknown:
         return [], [f"Unknown column(s): {', '.join(unknown)}. Brand columns use brand slugs."]
@@ -102,6 +107,9 @@ def parse_wave_csv(text: str, brands: dict[str, int]) -> tuple[list[ImportRow], 
                 problems.append(f"{slug} must be blank, 0, 1, 2 or 3")
                 continue
             ratings.append((brand_id, *RATING_LEVELS[cell]))
+        comment = " ".join((record.get("comment") or "").split())  # no tabs or line breaks
+        if len(comment) > COMMENT_MAX:
+            problems.append(f"comment is over {COMMENT_MAX} characters")
         if current is not None and not any(b == current and aware for b, aware, *_ in ratings):
             problems.append("their own brand must be rated at least 1 (aware)")
 
@@ -111,7 +119,7 @@ def parse_wave_csv(text: str, brands: dict[str, int]) -> tuple[list[ImportRow], 
                 errors.append("Stopped checking after 20 rows with problems.")
                 break
         else:
-            rows.append(ImportRow(profile, current, nps, satisfaction, ratings))
+            rows.append(ImportRow(profile, current, nps, satisfaction, ratings, comment))
 
     if not rows and not errors:
         errors.append("The file has no respondents.")
@@ -190,5 +198,9 @@ def _copy_rows(wave_id: int, rows: list[ImportRow]) -> None:
             for respondent_id, row in zip(ids, rows, strict=True):
                 for rating in row.ratings:
                     copy.write_row((respondent_id, *rating))
+        with cur.copy("COPY survey_comment (respondent_id, text, theme) FROM STDIN") as copy:
+            for respondent_id, row in zip(ids, rows, strict=True):
+                if row.comment:
+                    copy.write_row((respondent_id, row.comment, code_comment(row.comment)))
         cur.execute("ANALYZE survey_respondent")
         cur.execute("ANALYZE survey_brandrating")

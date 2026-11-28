@@ -293,3 +293,33 @@ export interface Insights {
   items: Insight[];
   meta: EnvelopeMeta;
 }
+
+export interface VerbatimTheme {
+  theme: string;
+  label: string;
+  n: number;
+  pct: number;
+  nps: number | null; // of the people who wrote them
+}
+
+export interface Verbatim {
+  id: number;
+  text: string;
+  theme: string;
+  nps: number;
+  brand: string;
+  brand_name: string;
+  wave: string;
+  age_band: string;
+  gender: string;
+  region: string;
+  fuel_type: string;
+}
+
+export interface Verbatims {
+  themes: VerbatimTheme[];
+  items: Verbatim[];
+  total: number;
+  matching: number;
+  meta: EnvelopeMeta;
+}

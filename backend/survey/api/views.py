@@ -34,11 +34,14 @@ from rest_framework.views import APIView
 
 from .. import metrics
 from ..insights import insights
+from ..verbatims import verbatims
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..alerts import check_latest_for
 from ..models import Annotation, Brand, Notification, SavedView, Wave, WatchedBrand
 from .caching import cached_response
 from .serializers import (
+    VerbatimParams,
+    VerbatimsSerializer,
     InsightsSerializer,
     AnnotationSerializer,
     SwitchingSerializer,
@@ -627,5 +630,30 @@ class InsightsView(APIView):
             result, query_ms = _timed(lambda: insights(filters, source))
             meta = _plain_meta(result.pop("n"), result.pop("source"), query_ms, filters.weighted)
             return {**result, "meta": meta}
+
+        return cached_response(request, compute)
+
+
+@extend_schema(parameters=[VerbatimParams], responses=VerbatimsSerializer)
+class VerbatimsView(APIView):
+    """What people wrote about their car: themes, and the comments themselves.
+
+    Searchable with Postgres full-text search; filtered like every chart.
+    """
+
+    def get(self, request):
+        params = VerbatimParams(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        filters, v = params.to_filters(), params.validated_data
+
+        def compute():
+            result, query_ms = _timed(
+                lambda: verbatims(
+                    filters, v.get("q", ""), v.get("theme"), v.get("sentiment"),
+                    v["limit"], v["offset"],
+                )
+            )
+            # Comments are counted unweighted, from the raw tables.
+            return {**result, "meta": _plain_meta(result["total"], "raw", query_ms, False)}
 
         return cached_response(request, compute)

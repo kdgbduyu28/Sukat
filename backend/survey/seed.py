@@ -6,6 +6,7 @@ The data has a few deliberate trends so the dashboard tells a story:
 * Electric-car ownership rises from about 5% to about 25% over the two years.
 * Velora's consideration roughly halves from the 2025-12 wave onward.
 * Each brand has its own typical NPS, so brands differ visibly.
+* A quarter of people explain their score in words (comments.py).
 * Brands appeal to different people (see _AFFINITY): Lumen to EV drivers and
   the young, Calder to Scotland and older buyers, and so on. That shapes both
   who owns each brand and who would consider it, so brand pages and
@@ -28,6 +29,7 @@ from django.db import connection, transaction
 from rest_framework.authtoken.models import Token
 
 from .choices import AgeBand, FuelType, Gender, IntentWindow, Region
+from .comments import code_comment, generate_comment
 from .summaries import rebuild_summaries
 from .weighting import apply_weights
 
@@ -128,6 +130,9 @@ def seed_database(
     left out of date.
     """
     rng = random.Random(seed)
+    # Comments draw from their own generator, so adding them left every other
+    # answer exactly as it was.
+    comment_rng = random.Random(seed + 1)
     started = time.perf_counter()
 
     with connection.cursor() as cur:
@@ -136,8 +141,9 @@ def seed_database(
         # are still pending and TRUNCATE refuses; run them now instead.
         cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
         cur.execute(
-            "TRUNCATE survey_brandrating, survey_respondent, survey_respondentsummary,"
-            " survey_ratingsummary, survey_wave, survey_brand RESTART IDENTITY CASCADE"
+            "TRUNCATE survey_comment, survey_brandrating, survey_respondent,"
+            " survey_respondentsummary, survey_ratingsummary, survey_wave, survey_brand"
+            " RESTART IDENTITY CASCADE"
         )
         # Fixed ids (1..N) keep the generated data easy to reason about.
         cur.executemany(
@@ -155,6 +161,7 @@ def seed_database(
         count = min(BATCH, respondents - start)
         respondent_lines: list[str] = []
         rating_lines: list[str] = []
+        comment_lines: list[str] = []
         for offset in range(count):
             respondent_id = start + offset + 1
             # Spread respondents evenly across the waves.
@@ -170,6 +177,12 @@ def seed_database(
                 f"\t{person.region}\t{person.fuel_type}\t{person.current_brand}\t{person.intent}"
                 f"\t{person.nps}\t{person.satisfaction}\n"
             )
+            comment = generate_comment(
+                comment_rng, person.nps, person.age_band, person.fuel_type,
+                BRANDS[person.current_brand - 1][1],
+            )
+            if comment:
+                comment_lines.append(f"{respondent_id}\t{comment}\t{code_comment(comment)}\n")
             for brand, aware, considered, preferred in person.ratings:
                 rating_lines.append(
                     f"{respondent_id}\t{brand}\t{_pg_bool(aware)}\t{_pg_bool(considered)}"
@@ -187,6 +200,8 @@ def seed_database(
                 " preferred) FROM STDIN"
             ) as copy:
                 copy.write("".join(rating_lines))
+            with cur.copy("COPY survey_comment (respondent_id, text, theme) FROM STDIN") as copy:
+                copy.write("".join(comment_lines))
         _say(stdout, f"  {start + count:,} / {respondents:,} respondents")
 
     with connection.cursor() as cur:
@@ -200,6 +215,7 @@ def seed_database(
         # Fresh statistics so the query planner knows how big the tables now are.
         cur.execute("ANALYZE survey_respondent")
         cur.execute("ANALYZE survey_brandrating")
+        cur.execute("ANALYZE survey_comment")
 
     # Weight each wave to the UK population, then rebuild the summaries
     # (always, so they can never describe old data).

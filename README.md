@@ -54,6 +54,11 @@ The brands are invented and no respondent is a real person.
   windows share respondents.
 - **Rival on the brand chart:** put another brand's NPS line next to this one.
 - **Quick jump:** Ctrl/⌘ K (or /) goes to any page, brand or saved view.
+- **Comments (verbatims):** a quarter of respondents say why they scored
+  their brand. Answers are coded into themes, counted with the NPS of the
+  people who wrote them, and searchable with **Postgres full-text search**
+  (web syntax, English stemming, ranked, GIN-indexed). Brand pages quote
+  three promoters and three detractors.
 - **Insights:** the findings a researcher would lead with, written as
   sentences (this month's significant moves, the first three months against
   the last three, and each brand's strongest segment), each linking to its chart.
@@ -157,6 +162,7 @@ make bench          # time each metric on raw vs summary tables
 | `backend/survey/metrics.py` | Every number on the dashboard, from either source |
 | `backend/survey/stats.py` | Significance tests |
 | `backend/survey/weighting.py` | Rim weighting and effective base |
+| `backend/survey/comments.py`, `verbatims.py` | Comment coding, full-text search |
 | `backend/survey/importer.py` | Monthly CSV import (validate, `COPY`, re-weight, rebuild) |
 | `backend/survey/api/caching.py` | Response cache keyed by data version |
 | `backend/survey/signals.py`, `alerts.py` | `wave_loaded` signal and watched-brand alerts |

@@ -13,7 +13,7 @@ from rest_framework import serializers
 
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..metrics import DIMENSION_CHOICES, MetricFilters
-from ..models import Annotation, Brand, Notification, Respondent, SavedView, Wave
+from ..models import Annotation, Brand, Comment, Notification, Respondent, SavedView, Wave
 
 
 def brand_slugs() -> list[str]:
@@ -354,7 +354,7 @@ class MeSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField(allow_null=True)
 
 
-SAVED_VIEW_PAGES = ("/", "/brands", "/compare", "/crosstab", "/switching", "/insights")
+SAVED_VIEW_PAGES = ("/", "/brands", "/compare", "/crosstab", "/switching", "/insights", "/comments")
 
 
 class SavedViewSerializer(serializers.ModelSerializer):
@@ -578,4 +578,48 @@ class InsightSerializer(serializers.Serializer):
 class InsightsSerializer(serializers.Serializer):
     latest = serializers.CharField(allow_null=True)
     items = InsightSerializer(many=True)
+    meta = EnvelopeMetaSerializer()
+
+
+# --- verbatims -----------------------------------------------------------------
+
+
+class VerbatimParams(MetricFilterSerializer):
+    q = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, trim_whitespace=True,
+        help_text='Full-text search, web syntax: charging -slow, "sat nav", dealer OR service.',
+    )
+    theme = serializers.ChoiceField(Comment.Theme.values, required=False)
+    sentiment = serializers.ChoiceField(["promoter", "passive", "detractor"], required=False)
+    limit = serializers.IntegerField(min_value=1, max_value=50, default=20)
+    offset = serializers.IntegerField(min_value=0, max_value=1000, default=0)
+
+
+class VerbatimThemeSerializer(serializers.Serializer):
+    theme = serializers.CharField()
+    label = serializers.CharField()
+    n = serializers.IntegerField()
+    pct = serializers.FloatField(help_text="Share of matching comments.")
+    nps = serializers.FloatField(allow_null=True, help_text="NPS of the people who wrote them.")
+
+
+class VerbatimSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    text = serializers.CharField()
+    theme = serializers.CharField()
+    nps = serializers.IntegerField()
+    brand = serializers.CharField()
+    brand_name = serializers.CharField()
+    wave = serializers.CharField()
+    age_band = serializers.CharField()
+    gender = serializers.CharField()
+    region = serializers.CharField()
+    fuel_type = serializers.CharField()
+
+
+class VerbatimsSerializer(serializers.Serializer):
+    themes = VerbatimThemeSerializer(many=True)
+    items = VerbatimSerializer(many=True)
+    total = serializers.IntegerField(help_text="Comments matching filters, search and sentiment.")
+    matching = serializers.IntegerField(help_text="Of those, in the chosen theme.")
     meta = EnvelopeMetaSerializer()

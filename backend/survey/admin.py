@@ -11,6 +11,7 @@ from .models import (
     Annotation,
     Brand,
     BrandRating,
+    Comment,
     ImportJob,
     Respondent,
     SavedView,
@@ -148,3 +149,11 @@ class AnnotationAdmin(admin.ModelAdmin):
     list_display = ["wave", "brand", "text", "owner", "created_at"]
     list_select_related = ["owner", "brand", "wave"]
     search_fields = ["text", "owner__username"]
+
+
+@admin.register(Comment)
+class CommentAdmin(ReadOnlyAdmin):
+    list_display = ["respondent_id", "theme", "text"]
+    list_filter = ["theme"]
+    search_fields = ["text"]
+    show_full_result_count = False  # counting every comment on each page load is slow

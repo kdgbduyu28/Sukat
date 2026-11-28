@@ -540,3 +540,11 @@ def test_insights_endpoint(client):
     assert body["items"] and body["meta"]["n"] == SESSION_RESPONDENTS
     assert all(item["text"].endswith(".") for item in body["items"])
     assert client.get("/api/insights/?region=nowhere").status_code == 400
+
+
+def test_verbatims_endpoint(client):
+    body = client.get("/api/verbatims/?q=dealer&sentiment=detractor&limit=5").json()
+    assert len(body["items"]) <= 5 and body["meta"]["source"] == "raw"
+    assert all(item["nps"] <= 6 for item in body["items"])
+    assert client.get("/api/verbatims/?theme=weather").status_code == 400
+    assert client.get("/api/verbatims/?limit=500").status_code == 400

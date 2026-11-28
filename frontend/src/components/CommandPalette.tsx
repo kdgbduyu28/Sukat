@@ -15,6 +15,7 @@ const PAGES: Item[] = [
   { label: "Compare two groups", hint: "Page", to: "/compare" },
   { label: "Crosstab", hint: "Page", to: "/crosstab" },
   { label: "Loyalty and switching", hint: "Page", to: "/switching" },
+  { label: "Comments: what people say", hint: "Page", to: "/comments" },
   { label: "Saved views", hint: "Page", to: "/saved" },
   { label: "Data dictionary", hint: "Page", to: "/data" },
   { label: "Use the API (token and examples)", hint: "Page", to: "/developers" },

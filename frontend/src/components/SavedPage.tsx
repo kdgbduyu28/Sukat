@@ -11,6 +11,7 @@ const PAGE_NAMES: Record<string, string> = {
   "/crosstab": "Crosstab",
   "/switching": "Switching",
   "/insights": "Insights",
+  "/comments": "Comments",
 };
 
 function pageName(path: string): string {
