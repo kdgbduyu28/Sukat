@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 
 import dj_database_url
+from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -136,7 +137,12 @@ STORAGES = {
 # The dashboard sends its token in a header, not a cookie, so cross-origin
 # requests need no credentials, only these allowed origins.
 CORS_ALLOWED_ORIGINS = _list("SUKAT_CORS_ORIGINS", "http://localhost:5173")
-CORS_EXPOSE_HEADERS = ["X-Total-Count", "X-Truncated"]  # read by the CSV export
+CORS_EXPOSE_HEADERS = [
+    "X-Total-Count", "X-Truncated",  # read by the CSV export
+    "ETag", "X-Cache",
+]
+# The browser revalidates cached answers with If-None-Match (see api/caching.py).
+CORS_ALLOW_HEADERS = [*default_headers, "if-none-match"]
 
 if not DEBUG:
     # Render terminates HTTPS in front of Django and says so in this header.

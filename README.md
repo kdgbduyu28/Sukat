@@ -52,6 +52,9 @@ The brands are invented and no respondent is a real person.
   months before it (three times the people, less noise). Changes are then
   tested against the previous non-overlapping window, since overlapping
   windows share respondents.
+- **Head to head:** two brands side by side: a scorecard, both trends on one
+  chart, who drives each, and how many of each one's owners prefer the other.
+  Not significance-tested, on purpose: the same people rate both brands.
 - **Rival on the brand chart:** put another brand's NPS line next to this one.
 - **Quick jump:** Ctrl/⌘ K (or /) goes to any page, brand or saved view.
 - **Market:** who drives what and the fuel mix, month by month, as stacked
@@ -89,6 +92,8 @@ Dashboards read **pre-aggregated summary tables** rebuilt after each data load,
 and fall back to the raw tables only when a summary can't answer (and say so).
 Answers are **cached** under a data version that every summary rebuild bumps,
 so repeat questions skip the database and new data is never served stale.
+The same key is sent as an **ETag**: a browser that already has an answer
+gets `304 Not Modified` with no body until new data lands.
 On the 1M dataset the brand funnel takes 44 ms instead of 707 ms, and
 consideration by age 7 ms instead of 438 ms. An "Under the hood" strip on the
 dashboard shows which tables answered and how long each query took, and a

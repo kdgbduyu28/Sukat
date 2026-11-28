@@ -14,6 +14,7 @@ const PAGES: Item[] = [
   { label: "Market: who drives what, fuel mix", hint: "Page", to: "/market" },
   { label: "Brands", hint: "Page", to: "/brands" },
   { label: "Compare two groups", hint: "Page", to: "/compare" },
+  { label: "Head to head: two brands", hint: "Page", to: "/versus" },
   { label: "Crosstab", hint: "Page", to: "/crosstab" },
   { label: "Loyalty and switching", hint: "Page", to: "/switching" },
   { label: "Comments: what people say", hint: "Page", to: "/comments" },

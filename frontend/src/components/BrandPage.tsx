@@ -86,6 +86,9 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
             <button type="button" onClick={() => window.print()} className="chip chip-off">
               Print / PDF
             </button>
+            <a {...linkProps(`/versus?a=${slug}${rival ? `&b=${rival}` : ""}${query ? `&${query}` : ""}`)} className="chip chip-off">
+              Head to head
+            </a>
           </div>
         </div>
         {data && (

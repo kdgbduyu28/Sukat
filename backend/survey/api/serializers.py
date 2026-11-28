@@ -356,6 +356,7 @@ class MeSerializer(serializers.Serializer):
 
 SAVED_VIEW_PAGES = (
     "/", "/brands", "/compare", "/crosstab", "/switching", "/insights", "/comments", "/market",
+    "/versus",
 )
 
 

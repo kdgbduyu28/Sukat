@@ -556,3 +556,20 @@ def test_share_trend_and_sample_endpoints(client):
     assert client.get("/api/metrics/share-trend/").status_code == 400  # by is required
     assert client.get("/api/waves/sample/").json()["wave"] == "2026-11"
     assert client.get("/api/waves/sample/?wave=2019-01").status_code == 404
+
+
+def test_etag_gives_304_until_the_data_changes(client):
+    from survey.summaries import rebuild_summaries
+
+    first = client.get("/api/metrics/funnel/?region=london")
+    etag = first["ETag"]
+    assert etag.startswith('W/"') and "no-cache" in first["Cache-Control"]
+    again = client.get("/api/metrics/funnel/?region=london", HTTP_IF_NONE_MATCH=etag)
+    assert again.status_code == 304 and not again.content
+    # Another question has another tag.
+    other = client.get("/api/metrics/funnel/?region=wales", HTTP_IF_NONE_MATCH=etag)
+    assert other.status_code == 200
+    # New data → new data version → the old tag no longer matches.
+    rebuild_summaries()
+    fresh = client.get("/api/metrics/funnel/?region=london", HTTP_IF_NONE_MATCH=etag)
+    assert fresh.status_code == 200 and fresh["ETag"] != etag

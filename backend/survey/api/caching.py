@@ -12,10 +12,18 @@ loaded. So each answer is cached under a key made of:
 
 Answers don't depend on who asks, so the user isn't part of the key.
 
+The same key also makes an HTTP ETag. A browser that already holds an
+answer sends it back as If-None-Match, and gets "304 Not Modified" with no
+body when the data hasn't changed: no metric runs, nothing is re-sent.
+`Cache-Control: no-cache` tells the browser to keep answers but check
+before each use, and `private` keeps shared proxies from storing them
+(they were fetched with someone's token).
+
 Django's cache defaults to memory inside each server process, enough for one
 small server. Several servers would point CACHES at a shared Redis instead.
 """
 
+import hashlib
 from collections.abc import Callable
 from urllib.parse import urlencode
 
@@ -46,8 +54,25 @@ def _mark(body: dict, hit: bool) -> None:
                 _mark(value, hit)
 
 
+def etag_for(key: str) -> str:
+    # Weak: the body differs in timing and "cached" between answers, not in data.
+    return f'W/"{hashlib.sha256(key.encode()).hexdigest()[:20]}"'
+
+
+def _matches(request, etag: str) -> bool:
+    sent = request.headers.get("If-None-Match", "")
+    return any(tag.strip() in (etag, etag[2:], "*") for tag in sent.split(",") if tag.strip())
+
+
 def cached_response(request, compute: Callable[[], dict]) -> Response:
     key = cache_key(request)
+    etag = etag_for(key)
+    if _matches(request, etag):
+        response = Response(status=304)
+        response["ETag"] = etag
+        response["Cache-Control"] = "private, no-cache"
+        response["X-Cache"] = "NOT-MODIFIED"
+        return response
     body = cache.get(key)
     hit = body is not None
     if not hit:
@@ -56,4 +81,6 @@ def cached_response(request, compute: Callable[[], dict]) -> Response:
     _mark(body, hit)
     response = Response(body)
     response["X-Cache"] = "HIT" if hit else "MISS"
+    response["ETag"] = etag
+    response["Cache-Control"] = "private, no-cache"
     return response
