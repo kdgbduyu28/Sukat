@@ -33,7 +33,8 @@ from datetime import date
 from django.db import connection, transaction
 
 from .choices import AgeBand, FuelType, Gender, IntentWindow, Region
-from .comments import MAX_LENGTH as COMMENT_MAX, code_comment
+from .comments import MAX_LENGTH as COMMENT_MAX
+from .comments import code_comment
 from .models import Brand, ImportJob, Wave
 from .signals import wave_loaded
 from .summaries import rebuild_summaries

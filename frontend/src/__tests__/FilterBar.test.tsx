@@ -1,5 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render as renderPlain, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { AuthProvider } from "../auth";
 import { FilterBar } from "../components/FilterBar";
 import { EMPTY_FILTERS } from "../filters";
 import type { Meta } from "../types";
@@ -12,6 +15,15 @@ const meta: Meta = {
   regions: [],
   fuel_types: [],
 };
+
+// The audience line under the filters fetches from the API, so FilterBar
+// needs the same providers as the app (signed out here: it fetches nothing).
+const render = (ui: ReactElement) =>
+  renderPlain(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthProvider>{ui}</AuthProvider>
+    </QueryClientProvider>,
+  );
 
 describe("FilterBar month range", () => {
   it("can't produce a From month after the To month", () => {

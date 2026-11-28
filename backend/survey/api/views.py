@@ -13,7 +13,6 @@ answered, and `query_ms` is how long the database work took.
 import csv
 import dataclasses
 import time
-
 from datetime import timedelta
 from secrets import token_hex
 
@@ -21,8 +20,8 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.http import QueryDict, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import generics, serializers, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
@@ -33,30 +32,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .. import metrics
-from ..insights import insights
-from ..verbatims import verbatims
-from ..choices import AgeBand, FuelType, Gender, Region
 from ..alerts import check_latest_for
-from ..models import Annotation, Brand, Notification, SavedView, Wave, WatchedBrand
+from ..choices import AgeBand, FuelType, Gender, Region
+from ..insights import insights
+from ..models import Annotation, Brand, Notification, SavedView, WatchedBrand, Wave
+from ..verbatims import verbatims
 from .caching import cached_response
 from .serializers import (
-    SampleBalanceParams,
-    SampleBalanceSerializer,
-    ShareTrendParams,
-    ShareTrendRowSerializer,
-    VerbatimParams,
-    VerbatimsSerializer,
-    InsightsSerializer,
     AnnotationSerializer,
-    SwitchingSerializer,
-    WavesSerializer,
     AudienceSerializer,
-    MeSerializer,
-    NotificationsSerializer,
-    NotificationSerializer,
-    SavedViewSerializer,
-    WatchlistSerializer,
-    WatchSerializer,
     BrandNpsRowSerializer,
     BrandPageSerializer,
     BreakdownParams,
@@ -64,14 +48,29 @@ from .serializers import (
     CompareSerializer,
     CrosstabParams,
     CrosstabSerializer,
-    MoversSerializer,
     EnvelopeMetaSerializer,
     FunnelRowSerializer,
+    InsightsSerializer,
+    MeSerializer,
     MetaSerializer,
     MetricFilterSerializer,
+    MoversSerializer,
+    NotificationSerializer,
+    NotificationsSerializer,
     NpsTrendParams,
     NpsTrendRowSerializer,
     RespondentSerializer,
+    SampleBalanceParams,
+    SampleBalanceSerializer,
+    SavedViewSerializer,
+    ShareTrendParams,
+    ShareTrendRowSerializer,
+    SwitchingSerializer,
+    VerbatimParams,
+    VerbatimsSerializer,
+    WatchlistSerializer,
+    WatchSerializer,
+    WavesSerializer,
 )
 from .throttles import DemoLoginThrottle
 
@@ -153,6 +152,8 @@ class SavedViewViewSet(viewsets.ModelViewSet):
     pagination_class = None  # at most SavedView.MAX_PER_USER rows
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # schema generation has no user
+            return SavedView.objects.none()
         return SavedView.objects.filter(owner=self.request.user)
 
     def perform_create(self, serializer):
@@ -605,6 +606,8 @@ class AnnotationViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # schema generation has no user
+            return Annotation.objects.none()
         mine = Annotation.objects.filter(owner=self.request.user).select_related("brand", "wave")
         brand = self.request.query_params.get("brand")
         if brand and self.action == "list":

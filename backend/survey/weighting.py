@@ -108,6 +108,9 @@ def apply_weights(wave_ids: list[int] | None = None) -> int:
             for wave_id, cells in by_wave.items()
             for cell, weight in rake(cells).items()
         ]
+        # Dropped at commit, but a second run in the same transaction (the
+        # seed then an import, in tests) would still find it.
+        cur.execute("DROP TABLE IF EXISTS cell_weight")
         cur.execute(
             "CREATE TEMP TABLE cell_weight"
             " (wave_id int, age_band text, gender text, region text, weight float8)"

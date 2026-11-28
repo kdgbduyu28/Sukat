@@ -82,11 +82,14 @@ def proportion_moe(hits: float, base: float) -> float | None:
     if base <= 0:
         return None
     p = hits / base
-    return round(100 * Z_95 * math.sqrt(p * (1 - p) / base), 1)
+    # max(0, ...): with weights, rounding can push p a hair past 0 or 1.
+    return round(100 * Z_95 * math.sqrt(max(0.0, p * (1 - p)) / base), 1)
 
 
 def nps_moe(promoters: float, detractors: float, base: float) -> float | None:
     """95% margin of error, in NPS points (the -100..+100 scale)."""
     if base <= 0:
         return None
-    return round(100 * Z_95 * math.sqrt(_nps_variance(promoters, detractors, base) / base), 1)
+    # max(0, ...): when everyone is a promoter, rounding can leave -1e-17.
+    variance = max(0.0, _nps_variance(promoters, detractors, base))
+    return round(100 * Z_95 * math.sqrt(variance / base), 1)

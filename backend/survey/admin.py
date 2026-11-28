@@ -13,12 +13,12 @@ from .models import (
     BrandRating,
     Comment,
     ImportJob,
+    Notification,
     Respondent,
     SavedView,
-    Notification,
     SummaryBuild,
-    Wave,
     WatchedBrand,
+    Wave,
 )
 
 

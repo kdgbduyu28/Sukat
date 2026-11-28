@@ -13,7 +13,7 @@ from __future__ import annotations
 from django.db import transaction
 
 from . import metrics
-from .models import Brand, Notification, Wave, WatchedBrand
+from .models import Brand, Notification, WatchedBrand, Wave
 
 
 def _significant_changes(wave: Wave) -> list[tuple[str, str, float, float | None]]:

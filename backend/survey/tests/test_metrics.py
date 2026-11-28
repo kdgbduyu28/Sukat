@@ -102,7 +102,7 @@ def test_funnel_shape():
     first = result.data[0]
     assert set(first) == {
         "brand", "name", "shown", "considered", "shown_base",
-        "aware_pct", "considered_pct", "preferred_pct",
+        "aware_pct", "considered_pct", "considered_moe", "preferred_pct",
     }
     considered = [row["considered_pct"] for row in result.data]
     assert considered == sorted(considered, reverse=True)

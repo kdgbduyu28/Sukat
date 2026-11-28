@@ -212,13 +212,11 @@ def _ratings(f: MetricFilters, source: Source) -> tuple[QuerySet, str]:
 
 def _rating_totals(source: Source, weighted: bool = False) -> dict:
     if source == "raw":
-        totals = {
-            "shown": Count("id"),
-            "aware": Count("id", filter=Q(aware=True)),
-            "considered": Count("id", filter=Q(considered=True)),
-            "preferred": Count("id", filter=Q(preferred=True)),
-        }
+        totals = {}
         if weighted:
+            # These come first: the counts below are named "aware" and so on,
+            # like the fields, and once annotated, Q(aware=True) would mean
+            # the count rather than the column.
             w = "respondent__weight"
             totals |= {
                 "w_shown": Sum(w),
@@ -227,6 +225,12 @@ def _rating_totals(source: Source, weighted: bool = False) -> dict:
                 "w_considered": Sum(w, filter=Q(considered=True)),
                 "w_preferred": Sum(w, filter=Q(preferred=True)),
             }
+        totals |= {
+            "shown": Count("id"),
+            "aware": Count("id", filter=Q(aware=True)),
+            "considered": Count("id", filter=Q(considered=True)),
+            "preferred": Count("id", filter=Q(preferred=True)),
+        }
         return totals
     totals = {
         "shown": Sum("shown"),

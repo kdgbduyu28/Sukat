@@ -465,7 +465,8 @@ def test_import_alerts_watchers(monkeypatch):
     )
     out = io.StringIO()
     call_command("sample_wave_csv", month="2026-12", respondents=60, stdout=out)
-    import_wave(date(2026, 12, 1), out.getvalue().encode(), "wave.csv")
+    job = import_wave(date(2026, 12, 1), out.getvalue().encode(), "wave.csv")
+    assert job.status == "done", job.errors
     alert = Notification.objects.get(owner=owner)
     assert alert.wave.label == "2026-12" and alert.kind == "nps"
 

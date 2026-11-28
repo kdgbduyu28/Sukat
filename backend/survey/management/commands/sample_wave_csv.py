@@ -5,7 +5,6 @@
 
 import csv
 import random
-import sys
 from datetime import datetime
 
 from django.core.management.base import BaseCommand, CommandError
@@ -38,7 +37,7 @@ class Command(BaseCommand):
         rng = random.Random(seed)
         comment_rng = random.Random(seed + 1)
         slugs = [slug for slug, _ in BRANDS]
-        writer = csv.writer(sys.stdout)
+        writer = csv.writer(self.stdout, lineterminator="\n")
         writer.writerow(["age_band", "gender", "region", "fuel_type", "current_brand",
                          "intent", "nps", "satisfaction", "comment", *slugs])
         for _ in range(respondents):
