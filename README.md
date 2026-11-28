@@ -121,8 +121,8 @@ Cloudflare Pages                   Render (Gunicorn)               Neon
   the respondents list uses cursor pagination.
 - **Frontend:** React 19, TypeScript, Vite, Tailwind, TanStack Query,
   Recharts. Routing is a small `pushState` router with all state in the URL.
-- **Quality:** 120 backend tests (pytest-django; including tests proving the
-  summary and raw tables give identical numbers), frontend tests (Vitest +
+- **Quality:** 206 backend tests (pytest-django; including tests proving the
+  summary and raw tables give identical numbers), 27 frontend tests (Vitest +
   Testing Library), ruff, and GitHub Actions CI with a real Postgres service.
 
 ## Run it locally

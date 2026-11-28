@@ -280,8 +280,11 @@ def generate_respondent(
     others = rng.sample([b for b in _BRAND_IDS if b != current], ratings_per_respondent - 1)
     for brand in [current, *others]:
         if brand == current:
-            aware, considered = True, rng.random() < 0.8
-            preferred = considered and rng.random() < 0.6
+            # Loyalty follows the owner's score: a 10 nearly always sticks
+            # with the brand, a 0 usually looks elsewhere. (Same number of
+            # random draws as before, so every other answer is unchanged.)
+            aware, considered = True, rng.random() < 0.45 + 0.05 * nps
+            preferred = considered and rng.random() < 0.25 + 0.06 * nps
         else:
             _, _, _, _, awareness, consideration = _BRAND_PROFILES[brand - 1]
             if brand == _VELORA_ID and after_velora_drop:

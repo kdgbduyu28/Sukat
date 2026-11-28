@@ -148,7 +148,8 @@ _MEH = [
 
 
 def _theme_weights(age_band: str, fuel_type: str) -> dict[str, float]:
-    weights = {"reliability": 3.0, "price": 3.0, "comfort": 2.0, "tech": 1.5, "range": 0.3,
+    # Range and charging only come up for cars that plug in.
+    weights = {"reliability": 3.0, "price": 3.0, "comfort": 2.0, "tech": 1.5, "range": 0.0,
                "dealer": 1.5}
     if fuel_type in ("electric", "plugin_hybrid"):
         weights["range"] = 4.0 if fuel_type == "electric" else 1.5

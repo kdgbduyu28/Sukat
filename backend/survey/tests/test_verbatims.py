@@ -77,3 +77,10 @@ def test_search_uses_the_gin_index():
         plan = "\n".join(row[0] for row in cur.fetchall())
         cur.execute("SET enable_seqscan = on")
     assert "comment_search" in plan
+
+
+def test_only_plug_in_drivers_talk_about_charging():
+    talk = Comment.objects.filter(theme="range").exclude(
+        respondent__fuel_type__in=("electric", "plugin_hybrid")
+    )
+    assert not talk.exists()

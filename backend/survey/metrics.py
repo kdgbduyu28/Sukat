@@ -906,9 +906,9 @@ def switching(f: MetricFilters) -> dict:
     preferred brand, so a row doesn't add up to 100%. Each percentage is of
     the drivers who were shown that brand, like the funnel.
 
-    Each cell is tested against the drivers of every other brand: "higher"
-    means this brand's owners lean towards that brand more than the rest of
-    the market does.
+    Each cell is tested against the drivers of every other brand (leaving out
+    the column brand's own drivers): "higher" means this brand's owners lean
+    towards that brand more than the rest of the market does.
 
     The rating summary has no current-brand column, so this reads the raw
     tables; the response cache keeps repeats cheap. The current-brand filter
@@ -942,7 +942,14 @@ def switching(f: MetricFilters) -> dict:
             value, counts = describe(raw)
             sig = None
             if raw:
-                rest_value, rest = describe(_add(column[c], raw, -1))
+                # "Everyone else" leaves out this brand's drivers and, off the
+                # diagonal, the column brand's own drivers too: owners are far
+                # more loyal than anyone, so including them would make every
+                # other group look as if it shunned the brand.
+                rest_raw = _add(column[c], raw, -1)
+                if r != c:
+                    rest_raw = _add(rest_raw, sums.get((c, c), {}), -1)
+                rest_value, rest = describe(rest_raw)
                 if value is not None and rest_value is not None:
                     z = proportion_z(counts.preferred, counts.base, rest.preferred, rest.base)
                     if is_significant(z, counts.shown, rest.shown):

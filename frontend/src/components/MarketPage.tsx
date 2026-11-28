@@ -22,7 +22,8 @@ export function MarketPage({ meta }: { meta: Meta }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <SharePanel
           title="Who drives what"
-          subtitle="Share of respondents by the brand of their main car; the four biggest, then everyone else"
+          subtitle="Share of respondents by the brand of their main car: the five biggest brands"
+          lines
           result={brands}
           label={brandName}
         />
@@ -42,9 +43,11 @@ function SharePanel({
   subtitle,
   result,
   label,
+  lines = false,
 }: {
   title: string;
   subtitle: string;
+  lines?: boolean;
   result: ReturnType<typeof useApi<Envelope<ShareRow>>>;
   label: (value: string) => string;
 }) {
@@ -63,7 +66,7 @@ function SharePanel({
         rows: rows.map((r) => [r.wave, label(r.value), r.share_pct, r.n, r.change ?? null, r.significant ? "yes" : ""]),
       }}
     >
-      {rows.length ? <ShareChart rows={rows} label={label} /> : <p className="muted text-sm">Nobody matches these filters.</p>}
+      {rows.length ? <ShareChart rows={rows} label={label} lines={lines} /> : <p className="muted text-sm">Nobody matches these filters.</p>}
       {latest && (
         <>
           <h3 className="muted mt-3 text-xs font-semibold uppercase tracking-wide">{latest}, against the month before</h3>
