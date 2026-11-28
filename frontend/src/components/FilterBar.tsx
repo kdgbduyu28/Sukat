@@ -10,6 +10,8 @@ interface Props {
   title?: string;
   /** Start folded on every screen size (the compare page has two of these). */
   startClosed?: boolean;
+  /** Show the weighting switch (the compare page has one for both groups instead). */
+  showWeighting?: boolean;
 }
 
 type ListKey = "ageBands" | "genders" | "regions" | "fuelTypes" | "currentBrands";
@@ -56,7 +58,7 @@ function ChipGroup({
 }
 
 /** Who to include. On phones it folds away behind a "Filters" button. */
-export function FilterBar({ meta, filters, onChange, title = "Filters", startClosed = false }: Props) {
+export function FilterBar({ meta, filters, onChange, title = "Filters", startClosed = false, showWeighting = true }: Props) {
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const toggleIn = (key: ListKey) => (value: string) => set({ [key]: toggle(filters[key], value) } as Partial<Filters>);
@@ -112,8 +114,15 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
               ))}
           </select>
         </label>
+        {showWeighting && (
+          <WeightingSwitch on={Boolean(filters.weighted)} onChange={(on) => set({ weighted: on || undefined })} />
+        )}
         {active > 0 && (
-          <button type="button" onClick={() => onChange(EMPTY_FILTERS)} className="link ml-auto text-sm">
+          <button
+            type="button"
+            onClick={() => onChange({ ...EMPTY_FILTERS, weighted: filters.weighted })}
+            className="link ml-auto text-sm"
+          >
             Clear all
           </button>
         )}
@@ -133,5 +142,26 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
         />
       </div>
     </section>
+  );
+}
+
+/** Count people as they are, or weighted to match the UK population. */
+export function WeightingSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label
+      className="flex cursor-pointer items-center gap-2 text-sm"
+      title="Weighted: each respondent counts more or less so the sample matches the UK by age, gender and region. Significance tests then use the smaller effective base."
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        onClick={() => onChange(!on)}
+        className={`relative h-5 w-9 rounded-full transition-colors ${on ? "bg-indigo-600 dark:bg-indigo-500" : "bg-slate-300 dark:bg-zinc-700"}`}
+      >
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+      </button>
+      <span>Weighted to UK</span>
+    </label>
   );
 }

@@ -10,12 +10,15 @@ export interface Filters {
   regions: string[];
   fuelTypes: string[];
   currentBrands: string[]; // people who drive these brands
+  weighted?: boolean; // count people by survey weight (how, not who)
 }
 
 export interface EnvelopeMeta {
   n: number;
   low_base: boolean;
   source: Source;
+  weighted?: boolean;
+  cached?: boolean;
   query_ms: number;
 }
 
@@ -144,4 +147,19 @@ export interface CompareRow {
 export interface CompareResponse {
   data: CompareRow[];
   meta: { a: EnvelopeMeta; b: EnvelopeMeta };
+}
+
+export interface SavedView {
+  id: number;
+  name: string;
+  path: string;
+  query: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Me {
+  username: string;
+  visitor: boolean;
+  expires_at: string | null;
 }

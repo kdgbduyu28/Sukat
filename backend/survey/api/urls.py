@@ -1,10 +1,15 @@
 from django.urls import path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
+from rest_framework.routers import SimpleRouter
 
 from . import views
 
+router = SimpleRouter()
+router.register("views", views.SavedViewViewSet, basename="saved-view")
+
 urlpatterns = [
+    path("me/", views.MeView.as_view(), name="me"),
     path("auth/token/", views.TokenLoginView.as_view(), name="token"),
     path("auth/demo/", views.DemoLoginView.as_view(), name="demo-login"),
     path("health/", views.HealthView.as_view(), name="health"),
@@ -24,4 +29,5 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(url_name="schema", permission_classes=[AllowAny]),
         name="docs",
     ),
+    *router.urls,
 ]

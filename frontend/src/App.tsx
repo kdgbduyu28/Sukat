@@ -8,6 +8,7 @@ import { BrandsPage } from "./components/BrandsPage";
 import { ComparePage } from "./components/ComparePage";
 import { Dashboard } from "./components/Dashboard";
 import { Login } from "./components/Login";
+import { SavedPage } from "./components/SavedPage";
 import { useMeta } from "./hooks";
 import { linkProps, useLocation } from "./router";
 
@@ -25,6 +26,7 @@ function Pages() {
   if (path === "/brands" || path === "/brands/") return <BrandsPage meta={meta.data} />;
   if (brand) return <BrandPage key={brand[1]} meta={meta.data} slug={brand[1]} />;
   if (path === "/compare") return <ComparePage meta={meta.data} />;
+  if (path === "/saved") return <SavedPage />;
   return (
     <p className="card text-sm">
       Page not found. <a {...linkProps("/")} className="link">Back to the dashboard</a>

@@ -17,16 +17,23 @@ Celery task); here `seed_database` calls it at the end.
 
 from django.db import connection, transaction
 
+from .models import SummaryBuild
+
 _DIMENSIONS = "wave_id, age_band, gender, region, fuel_type"
 
 RESPONDENT_SUMMARY_SQL = f"""
 INSERT INTO survey_respondentsummary
-    ({_DIMENSIONS}, current_brand_id, respondents, promoters, detractors, satisfaction_sum)
+    ({_DIMENSIONS}, current_brand_id, respondents, promoters, detractors, satisfaction_sum,
+     weight_sum, weight_sq_sum, weighted_promoters, weighted_detractors)
 SELECT {_DIMENSIONS}, current_brand_id,
        COUNT(*),
        COUNT(*) FILTER (WHERE nps >= 9),   -- promoters score 9-10
        COUNT(*) FILTER (WHERE nps <= 6),   -- detractors score 0-6
-       SUM(satisfaction)
+       SUM(satisfaction),
+       SUM(weight),                         -- the same counts, each person counted as their weight
+       SUM(weight * weight),                -- for the effective base size
+       COALESCE(SUM(weight) FILTER (WHERE nps >= 9), 0),
+       COALESCE(SUM(weight) FILTER (WHERE nps <= 6), 0)
 FROM survey_respondent
 GROUP BY {_DIMENSIONS}, current_brand_id
 """
@@ -36,12 +43,18 @@ GROUP BY {_DIMENSIONS}, current_brand_id
 RATING_SUMMARY_SQL = """
 INSERT INTO survey_ratingsummary
     (wave_id, age_band, gender, region, fuel_type, rated_brand_id,
-     shown, aware, considered, preferred)
+     shown, aware, considered, preferred,
+     weighted_shown, weighted_shown_sq, weighted_aware, weighted_considered, weighted_preferred)
 SELECT r.wave_id, r.age_band, r.gender, r.region, r.fuel_type, br.rated_brand_id,
        COUNT(*),
        COUNT(*) FILTER (WHERE br.aware),
        COUNT(*) FILTER (WHERE br.considered),
-       COUNT(*) FILTER (WHERE br.preferred)
+       COUNT(*) FILTER (WHERE br.preferred),
+       SUM(r.weight),
+       SUM(r.weight * r.weight),
+       COALESCE(SUM(r.weight) FILTER (WHERE br.aware), 0),
+       COALESCE(SUM(r.weight) FILTER (WHERE br.considered), 0),
+       COALESCE(SUM(r.weight) FILTER (WHERE br.preferred), 0)
 FROM survey_brandrating br
 JOIN survey_respondent r ON r.id = br.respondent_id
 GROUP BY r.wave_id, r.age_band, r.gender, r.region, r.fuel_type, br.rated_brand_id
@@ -66,4 +79,6 @@ def rebuild_summaries() -> dict[str, int]:
         # Refresh the planner's statistics so it picks good plans for the new data.
         cur.execute("ANALYZE survey_respondentsummary")
         cur.execute("ANALYZE survey_ratingsummary")
+    # A new build = a new data version, so cached dashboard answers go stale.
+    SummaryBuild.objects.create(respondent_rows=respondent_rows, rating_rows=rating_rows)
     return {"respondent_summary": respondent_rows, "rating_summary": rating_rows}

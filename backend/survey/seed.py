@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import random
 import time
+from dataclasses import dataclass
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -28,6 +29,7 @@ from rest_framework.authtoken.models import Token
 
 from .choices import AgeBand, FuelType, Gender, IntentWindow, Region
 from .summaries import rebuild_summaries
+from .weighting import apply_weights
 
 # (slug, name, market weight, NPS mean, awareness, consideration-if-aware)
 _BRAND_PROFILES = [
@@ -88,7 +90,9 @@ DEMO_PASSWORD = "sukat-demo"
 BATCH = 50_000  # respondents per COPY batch (keeps memory flat)
 
 _AGE = [c.value for c in AgeBand]
-_AGE_WEIGHTS = [11, 18, 18, 18, 17, 18]
+# Like most online panels, the sample has too many young people and too few
+# over-65s; weighting.py corrects that.
+_AGE_WEIGHTS = [16, 22, 19, 17, 14, 12]
 _AGE_SAT_BONUS = dict(zip(_AGE, [-0.3, -0.2, 0.0, 0.1, 0.2, 0.3], strict=True))
 _GENDER = [c.value for c in Gender]
 _GENDER_WEIGHTS = [49, 49, 2]
@@ -145,9 +149,6 @@ def seed_database(
             [(i + 1, month) for i, month in enumerate(WAVES)],
         )
 
-    brand_ids = list(range(1, len(_BRAND_PROFILES) + 1))
-    market_weights = [p[2] for p in _BRAND_PROFILES]
-    velora_id = BRANDS.index(("velora", "Velora")) + 1
     drop_wave_index = WAVES.index(VELORA_DROP_FROM)
 
     for start in range(0, respondents, BATCH):
@@ -160,44 +161,16 @@ def seed_database(
             wave_index = (respondent_id - 1) * len(WAVES) // respondents
             progress = wave_index / (len(WAVES) - 1)  # 0.0 first wave … 1.0 last wave
 
-            age = rng.choices(_AGE, _AGE_WEIGHTS)[0]
-            gender = rng.choices(_GENDER, _GENDER_WEIGHTS)[0]
-            region = rng.choices(_REGION, _REGION_WEIGHTS)[0]
-            ev_share = 0.05 + 0.20 * progress
-            if rng.random() < ev_share:
-                fuel = FuelType.ELECTRIC.value
-            else:
-                fuel = rng.choices(_NON_EV_FUELS, _NON_EV_WEIGHTS)[0].value
-            profile = (age, gender, region, fuel)
-            appeal = [_appeal(slug, profile) for slug, _ in BRANDS]
-            weights = [w * a for w, a in zip(market_weights, appeal, strict=True)]
-            current = rng.choices(brand_ids, weights)[0]
-            intent = rng.choices(_INTENT, _INTENT_WEIGHTS)[0]
-
-            nps_mean = _BRAND_PROFILES[current - 1][3]
-            nps = _clamp(rng.gauss(nps_mean, 2.0), 0, 10)
-            satisfaction = _clamp(1 + nps * 0.4 + _AGE_SAT_BONUS[age] + rng.gauss(0, 0.6), 1, 5)
-
-            respondent_lines.append(
-                f"{respondent_id}\t{wave_index + 1}\t{age}\t{gender}\t{region}\t{fuel}"
-                f"\t{current}\t{intent}\t{nps}\t{satisfaction}\n"
+            person = generate_respondent(
+                rng, progress, after_velora_drop=wave_index >= drop_wave_index,
+                ratings_per_respondent=ratings_per_respondent,
             )
-
-            # Each respondent rates their own brand plus a random set of others.
-            others = rng.sample([b for b in brand_ids if b != current], ratings_per_respondent - 1)
-            for brand in [current, *others]:
-                if brand == current:
-                    aware, considered = True, rng.random() < 0.8
-                    preferred = considered and rng.random() < 0.6
-                else:
-                    _, _, _, _, awareness, consideration = _BRAND_PROFILES[brand - 1]
-                    if brand == velora_id and wave_index >= drop_wave_index:
-                        consideration *= 0.5
-                    # Square root: appeal matters for consideration, but less than for ownership.
-                    consideration = min(0.95, consideration * appeal[brand - 1] ** 0.5)
-                    aware = rng.random() < awareness
-                    considered = aware and rng.random() < consideration
-                    preferred = considered and rng.random() < 0.3
+            respondent_lines.append(
+                f"{respondent_id}\t{wave_index + 1}\t{person.age_band}\t{person.gender}"
+                f"\t{person.region}\t{person.fuel_type}\t{person.current_brand}\t{person.intent}"
+                f"\t{person.nps}\t{person.satisfaction}\n"
+            )
+            for brand, aware, considered, preferred in person.ratings:
                 rating_lines.append(
                     f"{respondent_id}\t{brand}\t{_pg_bool(aware)}\t{_pg_bool(considered)}"
                     f"\t{_pg_bool(preferred)}\n"
@@ -228,7 +201,9 @@ def seed_database(
         cur.execute("ANALYZE survey_respondent")
         cur.execute("ANALYZE survey_brandrating")
 
-    # Always rebuild, so the summaries can never describe old data.
+    # Weight each wave to the UK population, then rebuild the summaries
+    # (always, so they can never describe old data).
+    apply_weights()
     counts = rebuild_summaries()
     _say(stdout, f"  summaries: {counts}")
 
@@ -236,12 +211,84 @@ def seed_database(
     _say(stdout, f"Seeded {respondents:,} respondents in {time.perf_counter() - started:.1f}s")
 
 
+_BRAND_IDS = list(range(1, len(_BRAND_PROFILES) + 1))  # brands are inserted with ids 1..20
+_MARKET_WEIGHTS = [p[2] for p in _BRAND_PROFILES]
+_VELORA_ID = BRANDS.index(("velora", "Velora")) + 1
+
+
+@dataclass
+class FakeRespondent:
+    age_band: str
+    gender: str
+    region: str
+    fuel_type: str
+    current_brand: int  # brand id
+    intent: str
+    nps: int
+    satisfaction: int
+    ratings: list[tuple[int, bool, bool, bool]]  # (brand id, aware, considered, preferred)
+
+
+def generate_respondent(
+    rng: random.Random,
+    progress: float,
+    after_velora_drop: bool,
+    ratings_per_respondent: int = 10,
+) -> FakeRespondent:
+    """One made-up survey answer.
+
+    `progress` runs from 0.0 (first wave) to 1.0 (last wave) and drives the
+    EV trend; later months can go past 1.0. Used by the seed and by
+    `sample_wave_csv`, which writes a new month to try the CSV import with.
+    """
+    age = rng.choices(_AGE, _AGE_WEIGHTS)[0]
+    gender = rng.choices(_GENDER, _GENDER_WEIGHTS)[0]
+    region = rng.choices(_REGION, _REGION_WEIGHTS)[0]
+    ev_share = 0.05 + 0.20 * progress
+    if rng.random() < ev_share:
+        fuel = FuelType.ELECTRIC.value
+    else:
+        fuel = rng.choices(_NON_EV_FUELS, _NON_EV_WEIGHTS)[0].value
+    profile = (age, gender, region, fuel)
+    appeal = [_appeal(slug, profile) for slug, _ in BRANDS]
+    weights = [w * a for w, a in zip(_MARKET_WEIGHTS, appeal, strict=True)]
+    current = rng.choices(_BRAND_IDS, weights)[0]
+    intent = rng.choices(_INTENT, _INTENT_WEIGHTS)[0]
+
+    nps_mean = _BRAND_PROFILES[current - 1][3]
+    nps = _clamp(rng.gauss(nps_mean, 2.0), 0, 10)
+    satisfaction = _clamp(1 + nps * 0.4 + _AGE_SAT_BONUS[age] + rng.gauss(0, 0.6), 1, 5)
+
+    # Each respondent rates their own brand plus a random set of others.
+    ratings = []
+    others = rng.sample([b for b in _BRAND_IDS if b != current], ratings_per_respondent - 1)
+    for brand in [current, *others]:
+        if brand == current:
+            aware, considered = True, rng.random() < 0.8
+            preferred = considered and rng.random() < 0.6
+        else:
+            _, _, _, _, awareness, consideration = _BRAND_PROFILES[brand - 1]
+            if brand == _VELORA_ID and after_velora_drop:
+                consideration *= 0.5
+            # Square root: appeal matters for consideration, but less than for ownership.
+            consideration = min(0.95, consideration * appeal[brand - 1] ** 0.5)
+            aware = rng.random() < awareness
+            considered = aware and rng.random() < consideration
+            preferred = considered and rng.random() < 0.3
+        ratings.append((brand, aware, considered, preferred))
+    return FakeRespondent(age, gender, region, fuel, current, intent, nps, satisfaction, ratings)
+
+
 def _pg_bool(value: bool) -> str:
     return "t" if value else "f"
 
 
 def ensure_demo_user():
-    """The shared demo account (read-only: the API has no write endpoints)."""
+    """The shared demo account behind the username/password form.
+
+    "Try the demo" creates a temporary account per visitor instead
+    (api/views.py), so one visitor's saved views never show up for another.
+    """
     user, _ = get_user_model().objects.get_or_create(username=DEMO_USERNAME)
     user.set_password(DEMO_PASSWORD)
     user.save()

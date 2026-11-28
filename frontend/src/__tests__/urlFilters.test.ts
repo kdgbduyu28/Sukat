@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildQuery, EMPTY_FILTERS, filtersFromParams } from "../filters";
+import { buildQuery, countActive, EMPTY_FILTERS, filtersFromParams } from "../filters";
 import type { Meta } from "../types";
 
 const meta: Meta = {
@@ -35,5 +35,13 @@ describe("filters in the URL", () => {
   it("keeps a + inside a value (65+) through encoding", () => {
     const query = buildQuery({ ...EMPTY_FILTERS, ageBands: ["65+"] });
     expect(filtersFromParams(new URLSearchParams(query), meta).ageBands).toEqual(["65+"]);
+  });
+
+  it("keeps the weighting switch in the URL, without counting it as a filter", () => {
+    const filters = { ...EMPTY_FILTERS, weighted: true, regions: ["london"] };
+    const query = buildQuery(filters);
+    expect(new URLSearchParams(query).get("weighted")).toBe("true");
+    expect(filtersFromParams(new URLSearchParams(query), meta)).toEqual(filters);
+    expect(countActive(filters)).toBe(1);
   });
 });

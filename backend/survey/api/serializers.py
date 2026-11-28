@@ -13,7 +13,7 @@ from rest_framework import serializers
 
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..metrics import DIMENSION_CHOICES, MetricFilters
-from ..models import Brand, Respondent
+from ..models import Brand, Respondent, SavedView
 
 
 def brand_slugs() -> list[str]:
@@ -76,6 +76,10 @@ class MetricFilterSerializer(serializers.Serializer):
     current_brand = CommaListField(
         brand_slugs, help_text="People who currently drive these brands."
     )
+    weighted = serializers.BooleanField(
+        default=False,
+        help_text="Weight respondents to the UK population (age, gender, region).",
+    )
     source = serializers.ChoiceField(
         ["auto", "raw", "summary"],
         default="auto",
@@ -100,6 +104,7 @@ class MetricFilterSerializer(serializers.Serializer):
             regions=v.get("region", ()),
             fuel_types=v.get("fuel_type", ()),
             current_brands=v.get("current_brand", ()),
+            weighted=v.get("weighted", False),
         )
 
 
@@ -146,6 +151,8 @@ class EnvelopeMetaSerializer(serializers.Serializer):
     n = serializers.IntegerField(help_text="Respondents the numbers are based on.")
     low_base = serializers.BooleanField(help_text="True when n is under 50.")
     source = serializers.ChoiceField(["raw", "summary"])
+    weighted = serializers.BooleanField()
+    cached = serializers.BooleanField(help_text="Served from the cache (query_ms is the original).")
     query_ms = serializers.FloatField()
 
 
@@ -167,7 +174,8 @@ class FunnelRowSerializer(serializers.Serializer):
     brand = serializers.CharField()
     name = serializers.CharField()
     shown = serializers.IntegerField()
-    considered = serializers.IntegerField()
+    considered = serializers.FloatField(help_text="Effective count, for significance tests.")
+    shown_base = serializers.FloatField(help_text="Effective base, for significance tests.")
     aware_pct = serializers.FloatField()
     considered_pct = serializers.FloatField()
     preferred_pct = serializers.FloatField()
@@ -178,8 +186,9 @@ class BrandNpsRowSerializer(serializers.Serializer):
     name = serializers.CharField()
     nps = serializers.FloatField(allow_null=True)
     n = serializers.IntegerField()
-    promoters = serializers.IntegerField()
-    detractors = serializers.IntegerField()
+    base = serializers.FloatField(help_text="Effective base, for significance tests.")
+    promoters = serializers.FloatField(help_text="Effective count.")
+    detractors = serializers.FloatField(help_text="Effective count.")
     low_base = serializers.BooleanField()
 
 
@@ -279,3 +288,56 @@ class MetaSerializer(serializers.Serializer):
     genders = OptionSerializer(many=True)
     regions = OptionSerializer(many=True)
     fuel_types = OptionSerializer(many=True)
+
+
+# --- accounts and saved views ---------------------------------------------------
+
+
+class MeSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    visitor = serializers.BooleanField(help_text="A temporary demo account.")
+    expires_at = serializers.DateTimeField(allow_null=True)
+
+
+SAVED_VIEW_PAGES = ("/", "/brands", "/compare")
+
+
+class SavedViewSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SavedView
+        fields = ["id", "name", "path", "query", "created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at"]
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Give the view a name.")
+        # The database enforces one name per owner too; checking here turns
+        # a clash into a friendly 400 instead of an IntegrityError (500).
+        owner = self.context["request"].user
+        clash = SavedView.objects.filter(owner=owner, name=value)
+        if self.instance:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError("You already have a view with this name.")
+        return value
+
+    def validate_path(self, value):
+        # Only the app's own pages: a saved view must never become a link elsewhere.
+        if value in SAVED_VIEW_PAGES or (
+            value.startswith("/brands/") and value[len("/brands/"):].replace("-", "").isalnum()
+        ):
+            return value
+        raise serializers.ValidationError("Not a Sukat page.")
+
+    def validate_query(self, value):
+        return value.lstrip("?")
+
+    def validate(self, attrs):
+        if self.instance is None:
+            owner = self.context["request"].user
+            if SavedView.objects.filter(owner=owner).count() >= SavedView.MAX_PER_USER:
+                raise serializers.ValidationError(
+                    f"You can keep up to {SavedView.MAX_PER_USER} saved views."
+                )
+        return attrs

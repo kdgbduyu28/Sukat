@@ -12,6 +12,17 @@ which one it used.
 One rule decides it: the rating summary has no current-brand column (it
 counts ratings, not owners), so a rating metric filtered by "people who
 drive brand X" has to go to the raw tables.
+
+Weighting (see weighting.py): with `weighted=True` every percentage and NPS
+counts each respondent as their survey weight. Two sizes are kept apart:
+
+* `n`, the real number of people, decides the low-base warning;
+* the effective base, (Σw)² / Σw², is what significance tests use, because
+  uneven weights make results noisier, as if fewer people had answered.
+
+So weighted counts are rescaled to the effective base ("effective counts"):
+their percentages are the weighted percentages, and their size is the
+effective base. Unweighted, effective counts are simply the head counts.
 """
 
 from __future__ import annotations
@@ -26,6 +37,7 @@ from django.db.models import Count, F, Q, QuerySet, Sum
 from .choices import AgeBand, FuelType, Gender, Region
 from .models import Brand, BrandRating, RatingSummary, Respondent, RespondentSummary
 from .stats import LOW_BASE_THRESHOLD, is_significant, nps_z, proportion_z
+from .weighting import effective_base
 
 Source = Literal["raw", "summary"]
 RequestedSource = Literal["auto", "raw", "summary"]
@@ -41,7 +53,7 @@ DIMENSION_CHOICES = {
 
 @dataclass(frozen=True)
 class MetricFilters:
-    """Who to include. Empty means "everyone"."""
+    """Who to include (empty means "everyone"), and whether to weight."""
 
     wave_from: date | None = None
     wave_to: date | None = None
@@ -50,6 +62,9 @@ class MetricFilters:
     regions: tuple[str, ...] = ()
     fuel_types: tuple[str, ...] = ()
     current_brands: tuple[str, ...] = ()  # brand slugs: "people who drive X"
+    # Not a filter (it changes how people are counted, not who), but every
+    # metric needs it, so it travels with the filters.
+    weighted: bool = False
 
 
 @dataclass
@@ -67,7 +82,7 @@ def is_low_base(n: int) -> bool:
     return n < LOW_BASE_THRESHOLD
 
 
-def nps_score(promoters: int, detractors: int, n: int) -> float | None:
+def nps_score(promoters: float, detractors: float, n: float) -> float | None:
     """Net Promoter Score: % promoters (9-10) minus % detractors (0-6).
 
     Ranges from -100 (all detractors) to +100 (all promoters). Passives (7-8)
@@ -78,7 +93,7 @@ def nps_score(promoters: int, detractors: int, n: int) -> float | None:
     return round(100 * (promoters - detractors) / n, 1)
 
 
-def _pct(part: int, whole: int) -> float:
+def _pct(part: float, whole: float) -> float:
     return round(100 * part / whole, 1) if whole else 0.0
 
 
@@ -125,14 +140,58 @@ def _respondents(f: MetricFilters, source: Source) -> QuerySet:
     return apply_filters(model.objects.all(), f)
 
 
-def _respondent_totals(source: Source) -> dict:
+def _respondent_totals(source: Source, weighted: bool = False) -> dict:
     if source == "raw":
-        return {
+        totals = {
             "n": Count("id"),
             "promoters": Count("id", filter=Q(nps__gte=9)),
             "detractors": Count("id", filter=Q(nps__lte=6)),
         }
-    return {"n": Sum("respondents"), "promoters": Sum("promoters"), "detractors": Sum("detractors")}
+        if weighted:
+            totals |= {
+                "w": Sum("weight"),
+                "w_sq": Sum(F("weight") * F("weight")),
+                "w_promoters": Sum("weight", filter=Q(nps__gte=9)),
+                "w_detractors": Sum("weight", filter=Q(nps__lte=6)),
+            }
+        return totals
+    totals = {
+        "n": Sum("respondents"),
+        "promoters": Sum("promoters"),
+        "detractors": Sum("detractors"),
+    }
+    if weighted:
+        totals |= {
+            "w": Sum("weight_sum"),
+            "w_sq": Sum("weight_sq_sum"),
+            "w_promoters": Sum("weighted_promoters"),
+            "w_detractors": Sum("weighted_detractors"),
+        }
+    return totals
+
+
+@dataclass(frozen=True)
+class NpsCounts:
+    n: int  # real people
+    base: float  # effective base (= n when unweighted)
+    promoters: float  # effective counts
+    detractors: float
+
+    @property
+    def nps(self) -> float | None:
+        return nps_score(self.promoters, self.detractors, self.base)
+
+
+def _nps_counts(row: dict, weighted: bool) -> NpsCounts:
+    n = row["n"] or 0
+    if not weighted:
+        return NpsCounts(n, n, row["promoters"] or 0, row["detractors"] or 0)
+    w = row["w"] or 0.0
+    base = effective_base(w, row["w_sq"] or 0.0)
+    scale = base / w if w else 0.0
+    return NpsCounts(
+        n, base, (row["w_promoters"] or 0.0) * scale, (row["w_detractors"] or 0.0) * scale
+    )
 
 
 def _ratings(f: MetricFilters, source: Source) -> tuple[QuerySet, str]:
@@ -142,25 +201,76 @@ def _ratings(f: MetricFilters, source: Source) -> tuple[QuerySet, str]:
     return apply_filters(RatingSummary.objects.all(), f), ""
 
 
-def _rating_totals(source: Source) -> dict:
+def _rating_totals(source: Source, weighted: bool = False) -> dict:
     if source == "raw":
-        return {
+        totals = {
             "shown": Count("id"),
             "aware": Count("id", filter=Q(aware=True)),
             "considered": Count("id", filter=Q(considered=True)),
             "preferred": Count("id", filter=Q(preferred=True)),
         }
-    return {
+        if weighted:
+            w = "respondent__weight"
+            totals |= {
+                "w_shown": Sum(w),
+                "w_shown_sq": Sum(F(w) * F(w)),
+                "w_aware": Sum(w, filter=Q(aware=True)),
+                "w_considered": Sum(w, filter=Q(considered=True)),
+                "w_preferred": Sum(w, filter=Q(preferred=True)),
+            }
+        return totals
+    totals = {
         "shown": Sum("shown"),
         "aware": Sum("aware"),
         "considered": Sum("considered"),
         "preferred": Sum("preferred"),
     }
+    if weighted:
+        totals |= {
+            "w_shown": Sum("weighted_shown"),
+            "w_shown_sq": Sum("weighted_shown_sq"),
+            "w_aware": Sum("weighted_aware"),
+            "w_considered": Sum("weighted_considered"),
+            "w_preferred": Sum("weighted_preferred"),
+        }
+    return totals
+
+
+@dataclass(frozen=True)
+class FunnelCounts:
+    shown: int  # real people shown the brand
+    base: float  # effective base
+    aware: float  # effective counts
+    considered: float
+    preferred: float
+
+
+def _funnel_counts(row: dict, weighted: bool) -> FunnelCounts:
+    shown = row["shown"] or 0
+    if not weighted:
+        return FunnelCounts(
+            shown, shown, row["aware"] or 0, row["considered"] or 0, row["preferred"] or 0
+        )
+    w = row["w_shown"] or 0.0
+    base = effective_base(w, row["w_shown_sq"] or 0.0)
+    scale = base / w if w else 0.0
+    return FunnelCounts(
+        shown,
+        base,
+        (row["w_aware"] or 0.0) * scale,
+        (row["w_considered"] or 0.0) * scale,
+        (row["w_preferred"] or 0.0) * scale,
+    )
 
 
 def _count_respondents(f: MetricFilters, source: Source) -> int:
-    totals = _respondents(f, source).aggregate(**{"n": _respondent_totals(source)["n"]})
+    totals = _respondents(f, source).aggregate(n=_respondent_totals(source)["n"])
     return totals["n"] or 0
+
+
+def _round(value: float) -> float:
+    """Effective counts are fractional when weighted; two decimals is plenty."""
+    return round(value, 2)
 
 
 # --- metrics ------------------------------------------------------------------
@@ -180,7 +290,7 @@ def nps_trend(
     """
     resolved = resolve_source(source, f, uses_ratings=False)
     qs = _respondents(f, resolved)
-    totals = _respondent_totals(resolved)
+    totals = _respondent_totals(resolved, f.weighted)
 
     if not brands:
         top = (
@@ -197,42 +307,40 @@ def nps_trend(
         .order_by("wave__month", "current_brand__slug")
     )
     data = []
-    previous: dict[str, dict] = {}  # each brand's last month seen so far
+    previous: dict[str, tuple[str, NpsCounts]] = {}  # each brand's last month so far
     for row in rows:
         brand = row["current_brand__slug"]
+        counts = _nps_counts(row, f.weighted)
         point = {
             "wave": row["wave__month"].strftime("%Y-%m"),
             "brand": brand,
-            "nps": nps_score(row["promoters"], row["detractors"], row["n"]),
-            "n": row["n"],
+            "nps": counts.nps,
+            "n": counts.n,
             # Each point is one brand in one month, often far fewer people
             # than the whole chart, so every point carries its own warning.
-            "low_base": is_low_base(row["n"]),
+            "low_base": is_low_base(counts.n),
         }
-        point.update(_nps_change(row, previous.get(brand)))
-        previous[brand] = {**row, "wave": point["wave"], "nps": point["nps"]}
+        point.update(_nps_change(counts, previous.get(brand)))
+        previous[brand] = (point["wave"], counts)
         data.append(point)
     return Result(data=data, n=sum(row["n"] for row in data), source=resolved)
 
 
-def _nps_change(row: dict, before: dict | None) -> dict:
-    """How this month's NPS moved since the brand's previous month, and is it real?
+def _nps_change(now: NpsCounts, before: tuple[str, NpsCounts] | None) -> dict:
+    """How NPS moved since the brand's previous month, and is it real?
 
     "Previous" is the last month that brand had any respondents, which is
     usually last month but can be earlier under tight filters; `vs_wave`
     says which one.
     """
-    if before is None:
+    if before is None or now.nps is None or before[1].nps is None:
         return {"change": None, "significant": False, "vs_wave": None}
-    z = nps_z(
-        row["promoters"], row["detractors"], row["n"],
-        before["promoters"], before["detractors"], before["n"],
-    )
-    now = nps_score(row["promoters"], row["detractors"], row["n"])
+    wave, then = before
+    z = nps_z(now.promoters, now.detractors, now.base, then.promoters, then.detractors, then.base)
     return {
-        "change": round(now - before["nps"], 1),
-        "significant": is_significant(z, row["n"], before["n"]),
-        "vs_wave": before["wave"],
+        "change": round(now.nps - then.nps, 1),
+        "significant": is_significant(z, now.n, then.n),
+        "vs_wave": wave,
     }
 
 
@@ -243,19 +351,25 @@ def funnel(f: MetricFilters, source: RequestedSource = "auto") -> Result:
     """
     resolved = resolve_source(source, f, uses_ratings=True)
     qs, _ = _ratings(f, resolved)
-    rows = qs.values("rated_brand__slug", "rated_brand__name").annotate(**_rating_totals(resolved))
-    data = [
-        {
-            "brand": row["rated_brand__slug"],
-            "name": row["rated_brand__name"],
-            "shown": row["shown"],
-            "considered": row["considered"],  # the count, for significance tests
-            "aware_pct": _pct(row["aware"], row["shown"]),
-            "considered_pct": _pct(row["considered"], row["shown"]),
-            "preferred_pct": _pct(row["preferred"], row["shown"]),
-        }
-        for row in rows
-    ]
+    rows = qs.values("rated_brand__slug", "rated_brand__name").annotate(
+        **_rating_totals(resolved, f.weighted)
+    )
+    data = []
+    for row in rows:
+        c = _funnel_counts(row, f.weighted)
+        data.append(
+            {
+                "brand": row["rated_brand__slug"],
+                "name": row["rated_brand__name"],
+                "shown": c.shown,
+                # Effective counts, for significance tests (see the module notes).
+                "considered": _round(c.considered),
+                "shown_base": _round(c.base),
+                "aware_pct": _pct(c.aware, c.base),
+                "considered_pct": _pct(c.considered, c.base),
+                "preferred_pct": _pct(c.preferred, c.base),
+            }
+        )
     data.sort(key=lambda row: (-row["considered_pct"], row["brand"]))
     return Result(data=data, n=_count_respondents(f, resolved), source=resolved)
 
@@ -280,15 +394,15 @@ def breakdown(
             raise ValueError("consideration needs a brand")
         resolved = resolve_source(source, f, uses_ratings=True)
         qs, prefix = _ratings(f, resolved)
-        totals = _rating_totals(resolved)
         rows = (
             qs.filter(rated_brand__slug=brand)
             .values(segment=F(f"{prefix}{by}"))
-            .annotate(shown=totals["shown"], considered=totals["considered"])
+            .annotate(**_rating_totals(resolved, f.weighted))
         )
-        by_segment = {
-            row["segment"]: (_pct(row["considered"], row["shown"]), row["shown"]) for row in rows
-        }
+        by_segment = {}
+        for row in rows:
+            c = _funnel_counts(row, f.weighted)
+            by_segment[row["segment"]] = (_pct(c.considered, c.base), c.shown)
     elif metric == "nps":
         resolved = resolve_source(source, f, uses_ratings=False)
         # `brand` narrows to its drivers *within* any current-brand filter
@@ -302,12 +416,11 @@ def breakdown(
             rows = (
                 _respondents(f, resolved)
                 .values(segment=F(by))
-                .annotate(**_respondent_totals(resolved))
+                .annotate(**_respondent_totals(resolved, f.weighted))
             )
-            by_segment = {
-                row["segment"]: (nps_score(row["promoters"], row["detractors"], row["n"]), row["n"])
-                for row in rows
-            }
+            for row in rows:
+                c = _nps_counts(row, f.weighted)
+                by_segment[row["segment"]] = (c.nps, c.n)
     else:
         raise ValueError(f"Unknown metric: {metric}")
 
@@ -326,20 +439,24 @@ def brand_nps(f: MetricFilters, source: RequestedSource = "auto") -> Result:
     rows = (
         _respondents(f, resolved)
         .values("current_brand__slug", "current_brand__name")
-        .annotate(**_respondent_totals(resolved))
+        .annotate(**_respondent_totals(resolved, f.weighted))
     )
-    data = [
-        {
-            "brand": row["current_brand__slug"],
-            "name": row["current_brand__name"],
-            "nps": nps_score(row["promoters"], row["detractors"], row["n"]),
-            "n": row["n"],
-            "promoters": row["promoters"],
-            "detractors": row["detractors"],
-            "low_base": is_low_base(row["n"]),
-        }
-        for row in rows
-    ]
+    data = []
+    for row in rows:
+        c = _nps_counts(row, f.weighted)
+        data.append(
+            {
+                "brand": row["current_brand__slug"],
+                "name": row["current_brand__name"],
+                "nps": c.nps,
+                "n": c.n,
+                # Effective counts, for significance tests.
+                "base": _round(c.base),
+                "promoters": _round(c.promoters),
+                "detractors": _round(c.detractors),
+                "low_base": is_low_base(c.n),
+            }
+        )
     data.sort(key=lambda row: (-row["n"], row["brand"]))
     return Result(data=data, n=sum(row["n"] for row in data), source=resolved)
 
@@ -347,34 +464,35 @@ def brand_nps(f: MetricFilters, source: RequestedSource = "auto") -> Result:
 def funnel_trend(f: MetricFilters, brand: str, source: RequestedSource = "auto") -> Result:
     """One brand's funnel per survey month, flagging real moves in consideration."""
     resolved = resolve_source(source, f, uses_ratings=True)
-    qs, _ = _ratings(f, resolved)
-    prefix = "respondent__" if resolved == "raw" else ""
+    qs, prefix = _ratings(f, resolved)
     rows = (
         qs.filter(rated_brand__slug=brand)
         .values(month=F(f"{prefix}wave__month"))
-        .annotate(**_rating_totals(resolved))
+        .annotate(**_rating_totals(resolved, f.weighted))
         .order_by("month")
     )
     data = []
-    before = None
+    before: tuple[str, FunnelCounts] | None = None
     for row in rows:
+        c = _funnel_counts(row, f.weighted)
         point = {
             "wave": row["month"].strftime("%Y-%m"),
-            "shown": row["shown"],
-            "aware_pct": _pct(row["aware"], row["shown"]),
-            "considered_pct": _pct(row["considered"], row["shown"]),
-            "preferred_pct": _pct(row["preferred"], row["shown"]),
-            "low_base": is_low_base(row["shown"]),
+            "shown": c.shown,
+            "aware_pct": _pct(c.aware, c.base),
+            "considered_pct": _pct(c.considered, c.base),
+            "preferred_pct": _pct(c.preferred, c.base),
+            "low_base": is_low_base(c.shown),
             "change": None,
             "significant": False,
             "vs_wave": None,
         }
         if before is not None:
-            z = proportion_z(row["considered"], row["shown"], before["considered"], before["shown"])
-            point["change"] = round(point["considered_pct"] - before["considered_pct"], 1)
-            point["significant"] = is_significant(z, row["shown"], before["shown"])
-            point["vs_wave"] = before["wave"]
-        before = {**row, "wave": point["wave"], "considered_pct": point["considered_pct"]}
+            wave, then = before
+            z = proportion_z(c.considered, c.base, then.considered, then.base)
+            point["change"] = round(point["considered_pct"] - _pct(then.considered, then.base), 1)
+            point["significant"] = is_significant(z, c.shown, then.shown)
+            point["vs_wave"] = wave
+        before = (point["wave"], c)
         data.append(point)
     # Everyone shown the brand once per survey, so "shown" counts people.
     return Result(data=data, n=sum(row["shown"] for row in data), source=resolved)
@@ -386,71 +504,73 @@ def driver_profile(f: MetricFilters, brand: str, source: RequestedSource = "auto
     For each dimension (age, gender, region, fuel), each segment's share of
     the brand's drivers next to its share of the whole market. A segment
     much bigger among drivers than in the market is where the brand is strong.
+    Weighted, the shares are shares of weighted people.
     """
     resolved = resolve_source(source, f, uses_ratings=False)
     # Same rule as `breakdown`: narrow to the brand within any current-brand
     # filter, so asking about Velora while filtered to Arden drivers is nobody.
     nobody = bool(f.current_brands and brand not in f.current_brands)
     drivers_filter = dataclasses.replace(f, current_brands=(brand,))
-    totals = {"n": _respondent_totals(resolved)["n"]}
+    all_totals = _respondent_totals(resolved, weighted=True)
+    totals = {"n": all_totals["n"], "w": all_totals["w"]}
+    size = "w" if f.weighted else "n"  # what a "share" counts
+
+    def by_segment(filters: MetricFilters, dimension: str) -> dict[str, tuple[float, int]]:
+        rows = _respondents(filters, resolved).values(segment=F(dimension)).annotate(**totals)
+        return {row["segment"]: (row[size] or 0, row["n"] or 0) for row in rows}
 
     data = []
-    drivers_total = 0
+    drivers_n = 0
     for dimension, choices in DIMENSION_CHOICES.items():
-        market = {
-            row["segment"]: row["n"]
-            for row in _respondents(f, resolved).values(segment=F(dimension)).annotate(**totals)
-        }
-        drivers = {}
-        if not nobody:
-            drivers = {
-                row["segment"]: row["n"]
-                for row in _respondents(drivers_filter, resolved)
-                .values(segment=F(dimension))
-                .annotate(**totals)
-            }
-        drivers_total = sum(drivers.values())
-        market_total = sum(market.values())
+        market = by_segment(f, dimension)
+        drivers = {} if nobody else by_segment(drivers_filter, dimension)
+        drivers_size = sum(size for size, _ in drivers.values())
+        market_size = sum(size for size, _ in market.values())
+        drivers_n = sum(n for _, n in drivers.values())
         for choice in choices:
-            n = drivers.get(choice.value, 0)
+            d_size, d_n = drivers.get(choice.value, (0, 0))
+            m_size, _ = market.get(choice.value, (0, 0))
             data.append(
                 {
                     "dimension": dimension,
                     "segment": choice.value,
-                    "drivers_pct": _pct(n, drivers_total),
-                    "market_pct": _pct(market.get(choice.value, 0), market_total),
-                    "n": n,
+                    "drivers_pct": _pct(d_size, drivers_size),
+                    "market_pct": _pct(m_size, market_size),
+                    "n": d_n,
                 }
             )
-    return Result(data=data, n=drivers_total, source=resolved)
+    return Result(data=data, n=drivers_n, source=resolved)
 
 
 def compare(a: MetricFilters, b: MetricFilters, source: RequestedSource = "auto") -> dict:
     """Two groups side by side: consideration and NPS for every brand.
 
     Each difference is A minus B, flagged when it is statistically real.
-    Returns the rows plus each group's own Result metadata.
+    Returns the rows plus each group's own funnel Result (for its base size).
     """
     funnel_a, funnel_b = funnel(a, source), funnel(b, source)
     nps_a, nps_b = brand_nps(a, source), brand_nps(b, source)
-    by_brand = {
+    lookup = {
         "funnel_a": {row["brand"]: row for row in funnel_a.data},
         "funnel_b": {row["brand"]: row for row in funnel_b.data},
         "nps_a": {row["brand"]: row for row in nps_a.data},
         "nps_b": {row["brand"]: row for row in nps_b.data},
     }
-    empty_funnel = {"shown": 0, "considered": 0, "considered_pct": 0.0}
-    empty_nps = {"nps": None, "n": 0, "promoters": 0, "detractors": 0}
+    empty_funnel = {"shown": 0, "shown_base": 0, "considered": 0, "considered_pct": 0.0}
+    empty_nps = {"nps": None, "n": 0, "base": 0, "promoters": 0, "detractors": 0}
 
     data = []
     for slug, name in Brand.objects.values_list("slug", "name"):
-        fa = by_brand["funnel_a"].get(slug, empty_funnel)
-        fb = by_brand["funnel_b"].get(slug, empty_funnel)
-        na = by_brand["nps_a"].get(slug, empty_nps)
-        nb = by_brand["nps_b"].get(slug, empty_nps)
-        consider_z = proportion_z(fa["considered"], fa["shown"], fb["considered"], fb["shown"])
+        fa = lookup["funnel_a"].get(slug, empty_funnel)
+        fb = lookup["funnel_b"].get(slug, empty_funnel)
+        na = lookup["nps_a"].get(slug, empty_nps)
+        nb = lookup["nps_b"].get(slug, empty_nps)
+        consider_z = proportion_z(
+            fa["considered"], fa["shown_base"], fb["considered"], fb["shown_base"]
+        )
         nps_diff_z = nps_z(
-            na["promoters"], na["detractors"], na["n"], nb["promoters"], nb["detractors"], nb["n"]
+            na["promoters"], na["detractors"], na["base"],
+            nb["promoters"], nb["detractors"], nb["base"],
         )
         both_nps = na["nps"] is not None and nb["nps"] is not None
         data.append(

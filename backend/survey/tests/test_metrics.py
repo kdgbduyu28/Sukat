@@ -1,3 +1,4 @@
+import dataclasses
 from datetime import date
 
 import pytest
@@ -97,7 +98,8 @@ def test_funnel_shape():
     assert result.n == SESSION_RESPONDENTS
     first = result.data[0]
     assert set(first) == {
-        "brand", "name", "shown", "considered", "aware_pct", "considered_pct", "preferred_pct",
+        "brand", "name", "shown", "considered", "shown_base",
+        "aware_pct", "considered_pct", "preferred_pct",
     }
     considered = [row["considered_pct"] for row in result.data]
     assert considered == sorted(considered, reverse=True)
@@ -248,3 +250,39 @@ def test_compare_young_vs_old():
     assert row["consider_diff"] == pytest.approx(
         row["a"]["considered_pct"] - row["b"]["considered_pct"], abs=0.11
     )
+
+
+# --- weighting -------------------------------------------------------------------
+
+
+def _close(a, b):
+    """Raw and summary sum floats in a different order; compare to 0.05."""
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_close(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(_close(x, y) for x, y in zip(a, b, strict=True))
+    if isinstance(a, float) or isinstance(b, float):
+        return a is not None and b is not None and abs(a - b) <= 0.05
+    return a == b
+
+
+WEIGHTED = [dataclasses.replace(f, weighted=True) for f in SHARED_FILTERS]
+
+
+@pytest.mark.parametrize("f", WEIGHTED)
+def test_weighted_raw_equals_summary(f):
+    assert _close(funnel(f, source="raw").data, funnel(f, source="summary").data)
+    assert _close(nps_trend(f, source="raw").data, nps_trend(f, source="summary").data)
+    assert _close(brand_nps(f, source="raw").data, brand_nps(f, source="summary").data)
+    assert _close(
+        driver_profile(f, "arden", source="raw").data,
+        driver_profile(f, "arden", source="summary").data,
+    )
+
+
+def test_weighting_keeps_real_base_but_shrinks_effective_base():
+    plain, weighted = brand_nps(MetricFilters()), brand_nps(MetricFilters(weighted=True))
+    assert plain.n == weighted.n
+    for p, w in zip(plain.data, weighted.data, strict=True):
+        assert p["n"] == w["n"]
+        assert w["base"] <= p["base"] + 1e-6

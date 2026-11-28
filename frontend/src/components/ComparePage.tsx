@@ -3,7 +3,7 @@ import { useApi, useDebounced } from "../hooks";
 import { useLocation, useSetParams } from "../router";
 import type { CompareResponse, Filters, Meta } from "../types";
 import { CompareChart } from "./CompareChart";
-import { FilterBar } from "./FilterBar";
+import { FilterBar, WeightingSwitch } from "./FilterBar";
 import { LowBaseBadge, SignificantBadge } from "./LowBaseBadge";
 import { Panel } from "./Panel";
 
@@ -33,10 +33,14 @@ export function ComparePage({ meta }: { meta: Meta }) {
   const rawB = hasGroups ? params.get("b") ?? "" : PRESETS[0].b;
   const groupA = filtersFromParams(new URLSearchParams(rawA), meta);
   const groupB = filtersFromParams(new URLSearchParams(rawB), meta);
+  // Weighting applies to both groups, so it lives outside them.
+  const weighted = params.get("weighted") === "true";
   const setGroup = (key: "a" | "b") => (next: Filters) =>
     setParams({ a: buildQuery(key === "a" ? next : groupA), b: buildQuery(key === "b" ? next : groupB) });
 
-  const request = useDebounced(`?${new URLSearchParams({ a: buildQuery(groupA), b: buildQuery(groupB) })}`);
+  const request = useDebounced(
+    `?${new URLSearchParams({ a: buildQuery(groupA), b: buildQuery(groupB), ...(weighted ? { weighted: "true" } : {}) })}`,
+  );
   const result = useApi<CompareResponse>(`/api/compare/${request}`);
   const rows = result.data?.data ?? [];
   const significant = rows.filter((r) => r.consider_significant || r.nps_significant).length;
@@ -59,6 +63,9 @@ export function ComparePage({ meta }: { meta: Meta }) {
             </button>
           );
         })}
+        <span className="ml-auto">
+          <WeightingSwitch on={weighted} onChange={(on) => setParams({ weighted: on ? "true" : undefined })} />
+        </span>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <GroupCard title="Group A" tone="bg-[#2a78d6]" meta={meta} filters={groupA} onChange={setGroup("a")} n={result.data?.meta.a.n} />
@@ -149,7 +156,7 @@ function GroupCard(props: { title: string; tone: string; meta: Meta; filters: Fi
         <span className="muted ml-auto whitespace-nowrap tabular-nums">{n !== undefined && `${n.toLocaleString()} people`}</span>
         {n !== undefined && <LowBaseBadge n={n} />}
       </div>
-      <FilterBar meta={meta} filters={filters} onChange={onChange} title={`Edit ${title}`} startClosed />
+      <FilterBar meta={meta} filters={filters} onChange={onChange} title={`Edit ${title}`} startClosed showWeighting={false} />
     </div>
   );
 }

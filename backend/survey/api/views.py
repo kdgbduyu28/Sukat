@@ -11,12 +11,18 @@ answered, and `query_ms` is how long the database work took.
 """
 
 import csv
+import dataclasses
 import time
 
+from datetime import timedelta
+from secrets import token_hex
+
+from django.contrib.auth import get_user_model
 from django.http import QueryDict, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
-from rest_framework import generics, serializers
+from django.utils import timezone
+from rest_framework import generics, serializers, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.exceptions import NotFound, ValidationError
@@ -27,9 +33,11 @@ from rest_framework.views import APIView
 
 from .. import metrics
 from ..choices import AgeBand, FuelType, Gender, Region
-from ..models import Brand, Wave
-from ..seed import DEMO_USERNAME, ensure_demo_user
+from ..models import Brand, SavedView, Wave
+from .caching import cached_response
 from .serializers import (
+    MeSerializer,
+    SavedViewSerializer,
     BrandNpsRowSerializer,
     BrandPageSerializer,
     BreakdownParams,
@@ -64,15 +72,21 @@ class TokenLoginView(ObtainAuthToken):
     authentication_classes = []
 
 
+VISITOR_PREFIX = "visitor-"
+VISITOR_LIFETIME = timedelta(hours=24)
+
+
 @extend_schema(
     request=None,
     responses=inline_serializer("DemoToken", fields={"token": serializers.CharField()}),
 )
 class DemoLoginView(APIView):
-    """POST → the shared demo account's token, no password needed.
+    """POST → a fresh temporary account and its token, no password needed.
 
     The live demo is for visitors from a portfolio, most of whom won't type a
-    username. The demo account can only read: the API has no write endpoints.
+    username. Each visitor gets an account of their own, so their saved views
+    are theirs alone. Accounts last 24 hours; expired ones are deleted here,
+    on the next demo sign-in, so the free server needs no scheduled job.
     """
 
     authentication_classes = []
@@ -80,8 +94,47 @@ class DemoLoginView(APIView):
     throttle_classes = [DemoLoginThrottle]
 
     def post(self, request):
-        token = Token.objects.filter(user__username=DEMO_USERNAME).first() or ensure_demo_user()
+        users = get_user_model().objects
+        users.filter(
+            username__startswith=VISITOR_PREFIX,
+            date_joined__lt=timezone.now() - VISITOR_LIFETIME,
+        ).delete()  # cascades to their tokens and saved views
+        visitor = users.create_user(f"{VISITOR_PREFIX}{token_hex(6)}")  # no usable password
+        token = Token.objects.create(user=visitor)
         return Response({"token": token.key})
+
+
+@extend_schema(responses=MeSerializer)
+class MeView(APIView):
+    """Who is signed in, and until when a temporary demo account lasts."""
+
+    def get(self, request):
+        user = request.user
+        visitor = user.username.startswith(VISITOR_PREFIX)
+        return Response(
+            {
+                "username": user.username,
+                "visitor": visitor,
+                "expires_at": user.date_joined + VISITOR_LIFETIME if visitor else None,
+            }
+        )
+
+
+class SavedViewViewSet(viewsets.ModelViewSet):
+    """List, save, rename and delete your own saved views.
+
+    The queryset only ever contains the signed-in user's views, so someone
+    else's view id is a 404, never a peek at their data.
+    """
+
+    serializer_class = SavedViewSerializer
+    pagination_class = None  # at most SavedView.MAX_PER_USER rows
+
+    def get_queryset(self):
+        return SavedView.objects.filter(owner=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
 
 
 @extend_schema(responses=inline_serializer("Health", fields={"ok": serializers.BooleanField()}))
@@ -132,17 +185,19 @@ def _timed(fn):
     return result, (time.perf_counter() - started) * 1000
 
 
-def _meta(result: metrics.Result, query_ms: float) -> dict:
+def _meta(result: metrics.Result, query_ms: float, weighted: bool) -> dict:
     return {
         "n": result.n,
         "low_base": metrics.is_low_base(result.n),
         "source": result.source,
+        "weighted": weighted,
+        "cached": False,  # caching.cached_response sets it
         "query_ms": round(query_ms, 1),
     }
 
 
-def _envelope_of(result: metrics.Result, query_ms: float) -> dict:
-    return {"data": result.data, "meta": _meta(result, query_ms)}
+def _envelope_of(result: metrics.Result, query_ms: float, weighted: bool) -> dict:
+    return {"data": result.data, "meta": _meta(result, query_ms, weighted)}
 
 
 def _filters(query, field: str | None = None):
@@ -164,12 +219,15 @@ class MetricView(APIView):
     def get(self, request):
         params = self.params_class(data=request.query_params)
         params.is_valid(raise_exception=True)  # bad input → 400 naming the field
-        result, query_ms = _timed(
-            lambda: self.compute(
-                params.validated_data, params.to_filters(), params.validated_data["source"]
-            )
-        )
-        return Response(_envelope_of(result, query_ms))
+        filters = params.to_filters()
+
+        source = params.validated_data["source"]
+
+        def compute():
+            result, query_ms = _timed(lambda: self.compute(params.validated_data, filters, source))
+            return _envelope_of(result, query_ms, filters.weighted)
+
+        return cached_response(request, compute)
 
 
 @extend_schema(
@@ -229,6 +287,10 @@ class BrandPageView(APIView):
     def get(self, request, slug):
         brand = get_object_or_404(Brand, slug=slug)
         filters, source = _filters(request.query_params)
+        return cached_response(request, lambda: self._body(brand, filters, source))
+
+    def _body(self, brand, filters, source) -> dict:
+        slug = brand.slug
         sections = {
             "funnel_trend": lambda: metrics.funnel_trend(filters, slug, source=source),
             "nps_trend": lambda: metrics.nps_trend(filters, brands=(slug,), source=source),
@@ -236,7 +298,7 @@ class BrandPageView(APIView):
         }
         body = {"brand": {"slug": brand.slug, "name": brand.name}}
         for name, fn in sections.items():
-            body[name] = _envelope_of(*_timed(fn))
+            body[name] = _envelope_of(*_timed(fn), filters.weighted)
 
         # Where the brand ranks among all brands, under the same filters.
         nps_rows, _ = _timed(lambda: metrics.brand_nps(filters, source=source))
@@ -251,13 +313,14 @@ class BrandPageView(APIView):
             "consideration": by_consider.index(slug) + 1 if slug in by_consider else None,
             "of": Brand.objects.count(),
         }
-        return Response(body)
+        return body
 
 
 @extend_schema(
     parameters=[
         OpenApiParameter("a", str, description="Group A's filters as a query string"),
         OpenApiParameter("b", str, description="Group B's filters as a query string"),
+        OpenApiParameter("weighted", bool, description="Weight both groups"),
     ],
     responses=CompareSerializer,
 )
@@ -269,18 +332,24 @@ class CompareView(APIView):
     """
 
     def get(self, request):
+        # `weighted` applies to both groups, so it sits outside them.
+        weighted = request.query_params.get("weighted") in ("1", "true", "True")
         group_a, _ = _filters(QueryDict(request.query_params.get("a", "")), "a")
         group_b, _ = _filters(QueryDict(request.query_params.get("b", "")), "b")
-        result, query_ms = _timed(lambda: metrics.compare(group_a, group_b))
-        return Response(
-            {
+        group_a = dataclasses.replace(group_a, weighted=weighted)
+        group_b = dataclasses.replace(group_b, weighted=weighted)
+
+        def compute():
+            result, query_ms = _timed(lambda: metrics.compare(group_a, group_b))
+            return {
                 "data": result["data"],
                 "meta": {
-                    "a": _meta(result["a"], query_ms),
-                    "b": _meta(result["b"], query_ms),
+                    "a": _meta(result["a"], query_ms, weighted),
+                    "b": _meta(result["b"], query_ms, weighted),
                 },
             }
-        )
+
+        return cached_response(request, compute)
 
 
 class RespondentCursor(CursorPagination):

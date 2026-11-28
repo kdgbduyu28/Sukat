@@ -13,6 +13,7 @@ gender, region, fuel_type, current_brand), so one filter function works on
 raw and summary querysets alike.
 """
 
+from django.conf import settings
 from django.db import models
 
 from .choices import AgeBand, FuelType, Gender, IntentWindow, Region
@@ -69,6 +70,9 @@ class Respondent(ProfileFields):
     intent = models.CharField(max_length=8, choices=IntentWindow.choices)
     nps = models.PositiveSmallIntegerField(help_text="0–10: how likely to recommend their brand.")
     satisfaction = models.PositiveSmallIntegerField(help_text="1–5 satisfaction with their car.")
+    # Survey weight (see weighting.py): how many "average people" this
+    # respondent stands for, so the sample matches the UK population.
+    weight = models.FloatField(db_default=1.0)
 
     class Meta:
         constraints = [
@@ -123,6 +127,12 @@ class RespondentSummary(ProfileFields):
     promoters = models.IntegerField(help_text="Respondents scoring 9–10.")
     detractors = models.IntegerField(help_text="Respondents scoring 0–6.")
     satisfaction_sum = models.IntegerField()
+    # The same counts with each respondent counted as their weight, plus the
+    # sum of squared weights, which gives the effective base size.
+    weight_sum = models.FloatField(db_default=0)
+    weight_sq_sum = models.FloatField(db_default=0)
+    weighted_promoters = models.FloatField(db_default=0)
+    weighted_detractors = models.FloatField(db_default=0)
 
     def __str__(self):
         return f"{self.wave_id}/{self.current_brand_id}: {self.respondents} respondents"
@@ -134,6 +144,79 @@ class RatingSummary(ProfileFields):
     aware = models.IntegerField()
     considered = models.IntegerField()
     preferred = models.IntegerField()
+    weighted_shown = models.FloatField(db_default=0)
+    weighted_shown_sq = models.FloatField(db_default=0)
+    weighted_aware = models.FloatField(db_default=0)
+    weighted_considered = models.FloatField(db_default=0)
+    weighted_preferred = models.FloatField(db_default=0)
 
     def __str__(self):
         return f"{self.wave_id}/{self.rated_brand_id}: {self.shown} shown"
+
+
+class SummaryBuild(models.Model):
+    """One row per summary rebuild.
+
+    The newest id is the "data version": cached dashboard answers include it
+    in their cache key, so a rebuild makes every old answer unreachable at
+    once, in every server process, with no cache clearing.
+    """
+
+    built_at = models.DateTimeField(auto_now_add=True)
+    respondent_rows = models.IntegerField()
+    rating_rows = models.IntegerField()
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return f"Build {self.pk} at {self.built_at:%Y-%m-%d %H:%M}"
+
+
+class SavedView(models.Model):
+    """A dashboard view someone named and kept: a page plus its query string."""
+
+    MAX_PER_USER = 50
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_views"
+    )
+    name = models.CharField(max_length=80)
+    path = models.CharField(max_length=100, help_text="Page, e.g. /brands/velora")
+    query = models.CharField(max_length=2000, blank=True, help_text="Query string, no '?'")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "name"], name="saved_view_name_per_owner")
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class ImportJob(models.Model):
+    """A record of one wave CSV upload: what came in, and what happened."""
+
+    class Status(models.TextChoices):
+        DONE = "done", "Loaded"
+        FAILED = "failed", "Rejected"
+
+    month = models.DateField(help_text="Survey month the file was for.")
+    filename = models.CharField(max_length=200)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
+    )
+    status = models.CharField(max_length=8, choices=Status.choices)
+    rows = models.IntegerField(default=0, help_text="Respondents loaded.")
+    errors = models.JSONField(default=list, blank=True, help_text="First problems found.")
+    seconds = models.FloatField(db_default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.month:%Y-%m} · {self.filename} · {self.get_status_display()}"

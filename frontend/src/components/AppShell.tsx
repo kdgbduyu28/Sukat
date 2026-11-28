@@ -3,12 +3,15 @@ import { API_BASE } from "../api";
 import { useAuth } from "../auth";
 import { linkProps, useLocation } from "../router";
 import { toggleTheme, useDark } from "../theme";
+import { SaveViewButton } from "./SaveViewButton";
 
 const NAV = [
   { to: "/", label: "Dashboard", match: (path: string) => path === "/" },
   { to: "/brands", label: "Brands", match: (path: string) => path.startsWith("/brands") },
   { to: "/compare", label: "Compare", match: (path: string) => path === "/compare" },
+  { to: "/saved", label: "Saved", match: (path: string) => path === "/saved" },
 ];
+const CARRIED = ["wave_from", "wave_to", "weighted", "age_band", "gender", "region", "fuel_type", "current_brand"];
 
 /** Header, navigation and page frame shared by every signed-in page. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -19,11 +22,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const keep = (to: string) => {
     const filters = new URLSearchParams();
     for (const [key, value] of params) {
-      if (["wave_from", "wave_to", "age_band", "gender", "region", "fuel_type", "current_brand"].includes(key)) {
+      if (CARRIED.includes(key)) {
         filters.set(key, value);
       }
     }
-    const query = to === "/compare" ? "" : filters.toString();
+    const query = to === "/compare" || to === "/saved" ? "" : filters.toString();
     return query ? `${to}?${query}` : to;
   };
 
@@ -37,6 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="muted block text-xs">UK car-buyer survey · sample data</span>
           </span>
         </a>
+        {path !== "/saved" && <SaveViewButton />}
         <button
           type="button"
           onClick={toggleTheme}

@@ -38,6 +38,32 @@ export async function apiGet<T>(path: string, token: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+/** POST / PATCH / DELETE with the token. Returns the JSON body (or null for 204). */
+export async function apiSend<T>(
+  method: "POST" | "PATCH" | "DELETE",
+  path: string,
+  token: string,
+  body?: unknown,
+): Promise<T | null> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: { Authorization: `Token ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (response.status === 401) throw new UnauthorizedError();
+  if (!response.ok) throw new ApiError(response.status, await response.json().catch(() => null));
+  return response.status === 204 ? null : ((await response.json()) as T);
+}
+
+/** The first validation message in a DRF error body, for showing to people. */
+export function firstError(error: unknown): string {
+  if (error instanceof ApiError && error.body && typeof error.body === "object") {
+    const messages = Object.values(error.body as Record<string, unknown>).flat();
+    if (typeof messages[0] === "string") return messages[0];
+  }
+  return "Something went wrong. Try again.";
+}
+
 /** Fetch a file from the API (it needs the token header, so a plain link won't do) and save it. */
 export async function apiDownload(path: string, token: string, filename: string): Promise<{ truncated: boolean }> {
   const response = await authorisedFetch(path, token, "text/csv");

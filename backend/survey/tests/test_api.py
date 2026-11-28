@@ -269,3 +269,112 @@ def test_respondent_export_is_capped(client, monkeypatch):
     lines = b"".join(response.streaming_content).decode().strip().splitlines()
     assert len(lines) == 101
     assert response["X-Truncated"] == "true"
+
+
+# --- v3: visitor accounts, saved views, caching, weighting ----------------------
+
+
+def _visitor():
+    api = APIClient()
+    token = api.post("/api/auth/demo/").json()["token"]
+    api.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+    return api
+
+
+def test_each_demo_sign_in_is_its_own_account():
+    first, second = _visitor().get("/api/me/").json(), _visitor().get("/api/me/").json()
+    assert first["username"] != second["username"]
+    assert first["visitor"] and first["expires_at"]
+
+
+def test_expired_visitors_are_deleted_on_next_sign_in():
+    from datetime import timedelta
+
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+
+    users = get_user_model().objects
+    old = users.create_user("visitor-old")
+    users.filter(pk=old.pk).update(date_joined=timezone.now() - timedelta(hours=25))
+    APIClient().post("/api/auth/demo/")
+    assert not users.filter(username="visitor-old").exists()
+
+
+def test_shared_demo_account_is_not_a_visitor(client):
+    assert client.get("/api/me/").json() == {
+        "username": DEMO_USERNAME, "visitor": False, "expires_at": None,
+    }
+
+
+def test_saved_views_crud_and_privacy():
+    me, someone = _visitor(), _visitor()
+    created = me.post(
+        "/api/views/", {"name": "EV drivers", "path": "/", "query": "?fuel_type=electric"},
+        format="json",
+    )
+    assert created.status_code == 201
+    view = created.json()
+    assert view["query"] == "fuel_type=electric"
+    assert [v["name"] for v in me.get("/api/views/").json()] == ["EV drivers"]
+
+    # Someone else can't see, rename or delete it.
+    assert someone.get("/api/views/").json() == []
+    assert someone.get(f"/api/views/{view['id']}/").status_code == 404
+    assert someone.delete(f"/api/views/{view['id']}/").status_code == 404
+
+    renamed = me.patch(f"/api/views/{view['id']}/", {"name": "Electric"}, format="json")
+    assert renamed.json()["name"] == "Electric"
+    assert me.delete(f"/api/views/{view['id']}/").status_code == 204
+    assert me.get("/api/views/").json() == []
+
+
+def test_saved_view_validation():
+    me = _visitor()
+    me.post("/api/views/", {"name": "A", "path": "/compare"}, format="json")
+    clash = me.post("/api/views/", {"name": "A", "path": "/"}, format="json")
+    assert clash.status_code == 400 and "name" in clash.json()
+    elsewhere = me.post("/api/views/", {"name": "B", "path": "https://evil.example"}, format="json")
+    assert elsewhere.status_code == 400 and "path" in elsewhere.json()
+    ok = me.post("/api/views/", {"name": "C", "path": "/brands/velora"}, format="json")
+    assert ok.status_code == 201
+
+
+def test_saved_view_limit(monkeypatch):
+    from survey.models import SavedView
+
+    monkeypatch.setattr(SavedView, "MAX_PER_USER", 2)
+    me = _visitor()
+    for name in ("one", "two"):
+        assert me.post("/api/views/", {"name": name, "path": "/"}, format="json").status_code == 201
+    assert me.post("/api/views/", {"name": "three", "path": "/"}, format="json").status_code == 400
+
+
+def test_metric_answers_are_cached_until_the_data_changes(client):
+    from survey.summaries import rebuild_summaries
+
+    first = client.get("/api/metrics/funnel/?region=london")
+    second = client.get("/api/metrics/funnel/?region=london")
+    assert (first["X-Cache"], second["X-Cache"]) == ("MISS", "HIT")
+    assert second.json()["meta"]["cached"] is True
+    assert second.json()["data"] == first.json()["data"]
+    # Same question with parameters in another order: the same cache entry.
+    assert client.get("/api/metrics/funnel/?source=auto&region=london")["X-Cache"] == "MISS"
+    assert client.get("/api/metrics/funnel/?region=london&source=auto")["X-Cache"] == "HIT"
+    rebuild_summaries()  # new data version
+    assert client.get("/api/metrics/funnel/?region=london")["X-Cache"] == "MISS"
+
+
+def test_weighted_meta_and_values_differ(client):
+    plain = client.get("/api/metrics/funnel/").json()
+    weighted = client.get("/api/metrics/funnel/?weighted=true").json()
+    assert weighted["meta"]["weighted"] is True and plain["meta"]["weighted"] is False
+    # Same people, so the same base size, but weighting moves the percentages.
+    assert weighted["meta"]["n"] == plain["meta"]["n"]
+    assert weighted["data"] != plain["data"]
+
+
+def test_weighted_compare(client):
+    body = client.get(
+        "/api/compare/", {"a": "age_band=18-24", "b": "age_band=65%2B", "weighted": "true"}
+    ).json()
+    assert body["meta"]["a"]["weighted"] is True

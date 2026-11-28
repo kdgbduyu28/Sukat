@@ -21,7 +21,9 @@ export function UnderTheHood({ metas, forceRaw, onForceRaw }: Props) {
               <span className={meta.source === "summary" ? "text-emerald-700 dark:text-emerald-400" : "text-orange-700 dark:text-orange-400"}>
                 {meta.source}
               </span>{" "}
-              · {meta.query_ms.toLocaleString()} ms · n={meta.n.toLocaleString()}
+              · {meta.cached ? <span title={`From the cache; the database took ${meta.query_ms} ms the first time`}>cached</span> : `${meta.query_ms.toLocaleString()} ms`}
+              {" "}· n={meta.n.toLocaleString()}
+              {meta.weighted && <span className="text-indigo-600 dark:text-indigo-400"> · weighted</span>}
             </>
           ) : (
             "…"

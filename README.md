@@ -27,8 +27,15 @@ The brands are invented and no respondent is a real person.
   how research tools avoid reporting noise.
 - **Base sizes everywhere:** every number carries the count of respondents
   behind it, and results on fewer than 50 are flagged as indicative only.
-- **Shareable views:** the page, filters and panel settings all live in the
-  URL.
+- **Survey weighting:** a switch weights results to the UK population by
+  age, gender and region, using rim weighting (raking) per survey month.
+  Significance tests then use the effective base size, (Σw)² / Σw².
+- **Shareable and saved views:** the page, filters and panel settings all live
+  in the URL. "Save view" keeps one under a name. Each "Try the demo" visitor
+  gets their own temporary account, deleted after 24 hours.
+- **Monthly data import:** upload a new survey month as CSV in the Django
+  admin. The whole file is validated first, then bulk-loaded with `COPY`,
+  weighted, and the summaries are rebuilt. Every upload is logged.
 - **CSV export:** from any chart, and up to 10,000 respondents streamed from
   the API.
 - **Phones and dark mode.**
@@ -40,6 +47,8 @@ monthly waves; the live demo runs 100k respondents to fit a free database.
 
 Dashboards read **pre-aggregated summary tables** rebuilt after each data load,
 and fall back to the raw tables only when a summary can't answer (and say so).
+Answers are **cached** under a data version that every summary rebuild bumps,
+so repeat questions skip the database and new data is never served stale.
 On the 1M dataset the brand funnel takes 44 ms instead of 707 ms, and
 consideration by age 7 ms instead of 438 ms. An "Under the hood" strip on the
 dashboard shows which tables answered and how long each query took, and a
@@ -78,6 +87,7 @@ Needs Postgres.app (or Docker), [uv](https://docs.astral.sh/uv/) and Node 22.
 ```bash
 make db-init        # create + start a local Postgres on port 5434
 make seed           # 1M respondents (~3 min, ~1.4 GB); or make seed-demo (100k) / seed-small (20k)
+                    # try the import: cd backend && uv run python manage.py sample_wave_csv --month 2026-12 > wave.csv
 make api            # Django on http://localhost:8000
 make web            # dashboard on http://localhost:5173 (another terminal)
 ```
@@ -114,6 +124,9 @@ make bench          # time each metric on raw vs summary tables
 | `backend/survey/summaries.py` | Summary rebuild in plain SQL |
 | `backend/survey/metrics.py` | Every number on the dashboard, from either source |
 | `backend/survey/stats.py` | Significance tests |
+| `backend/survey/weighting.py` | Rim weighting and effective base |
+| `backend/survey/importer.py` | Monthly CSV import (validate, `COPY`, re-weight, rebuild) |
+| `backend/survey/api/caching.py` | Response cache keyed by data version |
 | `backend/survey/api/` | Serializers, views, URLs, rate limits |
 | `frontend/src/router.ts`, `filters.ts` | URL state |
 | `frontend/src/components/` | Pages and charts |
