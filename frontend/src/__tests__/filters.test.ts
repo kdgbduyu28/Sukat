@@ -22,3 +22,26 @@ describe("buildQuery", () => {
     expect(params.has("brand")).toBe(false);
   });
 });
+
+describe("rolling average", () => {
+  it("round-trips through the URL and doesn't count as a filter", async () => {
+    const { countActive, filtersFromParams } = await import("../filters");
+    const query = buildQuery({ ...EMPTY_FILTERS, rolling: 3 });
+    expect(query).toBe("rolling=3");
+    const back = filtersFromParams(new URLSearchParams(query));
+    expect(back.rolling).toBe(3);
+    expect(countActive(back)).toBe(0);
+    expect(filtersFromParams(new URLSearchParams("rolling=7")).rolling).toBeUndefined();
+  });
+});
+
+describe("command palette matching", () => {
+  it("needs every word, anywhere, in any case", async () => {
+    const { matches } = await import("../components/CommandPalette");
+    const velora = { label: "Velora", hint: "Brand page", to: "/brands/velora" };
+    expect(matches(velora, "vel brand")).toBe(true);
+    expect(matches(velora, "VELORA")).toBe(true);
+    expect(matches(velora, "vel saved")).toBe(false);
+    expect(matches(velora, "")).toBe(true);
+  });
+});

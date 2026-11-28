@@ -17,7 +17,7 @@ const LIST_PARAMS: [keyof Filters, string][] = [
   ["fuelTypes", "fuel_type"],
   ["currentBrands", "current_brand"],
 ];
-export const FILTER_PARAM_NAMES = ["wave_from", "wave_to", "weighted", ...LIST_PARAMS.map(([, param]) => param)];
+export const FILTER_PARAM_NAMES = ["wave_from", "wave_to", "weighted", "rolling", ...LIST_PARAMS.map(([, param]) => param)];
 
 /** Turn filters (plus any endpoint-specific params) into a query string. */
 export function buildQuery(filters: Filters, extra: Record<string, string | undefined> = {}): string {
@@ -34,6 +34,7 @@ export function filterParams(filters: Filters): Record<string, string> {
     wave_from: filters.waveFrom,
     wave_to: filters.waveTo,
     weighted: filters.weighted ? "true" : undefined,
+    rolling: filters.rolling ? String(filters.rolling) : undefined,
   };
   for (const [key, param] of LIST_PARAMS) {
     const values = filters[key] as string[];
@@ -75,12 +76,13 @@ export function filtersFromParams(params: URLSearchParams, meta?: Meta): Filters
   let waveTo = month("wave_to");
   if (waveFrom && waveTo && waveFrom > waveTo) [waveFrom, waveTo] = [undefined, undefined];
   const weighted = ["true", "1"].includes(params.get("weighted") ?? "") || undefined;
-  const filters: Filters = { ...EMPTY_FILTERS, waveFrom, waveTo, weighted };
+  const rolling = params.get("rolling") === "3" ? 3 : undefined;
+  const filters: Filters = { ...EMPTY_FILTERS, waveFrom, waveTo, weighted, rolling };
   for (const [key, param] of LIST_PARAMS) (filters[key] as string[]) = list(param);
   return filters;
 }
 
-/** How many filters narrow who's included (weighting changes how, so it doesn't count). */
+/** How many filters narrow who's included (weighting and smoothing change how, so they don't count). */
 export function countActive(filters: Filters): number {
   return (
     (filters.waveFrom ? 1 : 0) +

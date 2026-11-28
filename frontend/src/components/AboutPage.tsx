@@ -67,6 +67,11 @@ export function AboutPage() {
           Uneven weights make results noisier, so significance tests then use the <b>effective base</b>, (Σw)² / Σw²,
           which is smaller than the head count. The low-base warning still counts real people.
         </p>
+        <p>
+          The <b>3-month average</b> switch pools each point with the two months before it. A change is then tested
+          against the three months before that, never an overlapping window, because overlapping windows share people
+          and the test needs two independent samples.
+        </p>
       </Section>
 
       <Section title="Loyalty and switching">

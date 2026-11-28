@@ -3,7 +3,7 @@ import { ApiError } from "../api";
 import { buildQuery } from "../filters";
 import { useAnnotations, useApi, useDebounced, useLabels, useUrlFilters, useWatchlist } from "../hooks";
 import { linkProps, useLocation, useSetParams } from "../router";
-import type { BrandPage as BrandPageData, Meta } from "../types";
+import type { BrandPage as BrandPageData, Envelope, Meta, NpsTrendRow } from "../types";
 import { DIMENSIONS } from "../dimensions";
 import { FilterBar } from "./FilterBar";
 import { FunnelTrendChart } from "./FunnelTrendChart";
@@ -21,13 +21,20 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
   const { params } = useLocation();
   const setParams = useSetParams();
   const [filters, setFilters] = useUrlFilters(meta);
-  const query = buildQuery(useDebounced(filters));
+  const debounced = useDebounced(filters);
+  const query = buildQuery(debounced);
   const { label } = useLabels(meta);
   const page = useApi<BrandPageData>(`/api/brands/${slug}/${query ? `?${query}` : ""}`);
   const by = DIMENSIONS.find((d) => d.value === params.get("by")) ?? DIMENSIONS[3];
   const { brands: watched, watch, unwatch } = useWatchlist();
   const watching = watched.includes(slug);
   const annotations = useAnnotations(slug);
+  // A rival's NPS line on the same chart: ?vs=<slug>.
+  const rawRival = params.get("vs") ?? "";
+  const rival = rawRival !== slug && meta.brands.some((b) => b.slug === rawRival) ? rawRival : "";
+  const rivalTrend = useApi<Envelope<NpsTrendRow>>(
+    rival ? `/api/metrics/nps-trend/?${buildQuery(debounced, { brands: rival })}` : null,
+  );
   const notes = annotations.notes;
 
   if (page.error instanceof ApiError && page.error.status === 404) {
@@ -90,7 +97,7 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
         )}
       </div>
 
-      <FilterBar meta={meta} filters={filters} onChange={setFilters} />
+      <FilterBar meta={meta} filters={filters} onChange={setFilters} showRolling />
       <UnderTheHood
         metas={[
           ["Funnel by month", data?.funnel_trend.meta],
@@ -121,7 +128,18 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
           title="NPS by month"
           subtitle={`How likely ${name} drivers are to recommend it (−100 to +100)`}
           meta={data?.nps_trend.meta}
-          loading={page.isFetching}
+          loading={page.isFetching || rivalTrend.isFetching}
+          controls={
+            <select
+              className="select print:hidden"
+              aria-label="Compare with another brand"
+              value={rival}
+              onChange={(e) => setParams({ vs: e.target.value || undefined })}
+            >
+              <option value="">Compare with…</option>
+              {meta.brands.filter((b) => b.slug !== slug).map((b) => <option key={b.slug} value={b.slug}>vs {b.name}</option>)}
+            </select>
+          }
           error={page.error}
           table={
             data && {
@@ -132,7 +150,13 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
         >
           {data &&
             (data.nps_trend.data.length ? (
-              <NpsTrendChart rows={data.nps_trend.data} brands={[slug]} colors={{ [slug]: theme.series[0] }} brandName={() => name} notes={notes} />
+              <NpsTrendChart
+                rows={[...data.nps_trend.data, ...(rival ? rivalTrend.data?.data ?? [] : [])]}
+                brands={rival ? [slug, rival] : [slug]}
+                colors={{ [slug]: theme.series[0], [rival]: theme.series[1] }}
+                brandName={(s) => (s === slug ? name : meta.brands.find((b) => b.slug === s)?.name ?? s)}
+                notes={notes}
+              />
             ) : (
               <Empty />
             ))}

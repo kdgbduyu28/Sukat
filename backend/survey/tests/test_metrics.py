@@ -370,3 +370,31 @@ def test_switching_matrix():
     months = wave_bases()
     assert sum(m["n"] for m in months) == SESSION_RESPONDENTS
     assert all(0 < m["efficiency_pct"] <= 100 for m in months if m["n"])
+
+
+def test_rolling_three_month_windows():
+    monthly = funnel_trend(MetricFilters(), "velora").data
+    pooled = funnel_trend(MetricFilters(rolling=3), "velora").data
+    assert len(pooled) == len(monthly) - 2
+    first = pooled[0]
+    assert (first["window_start"], first["wave"]) == (monthly[0]["wave"], monthly[2]["wave"])
+    assert first["shown"] == sum(m["shown"] for m in monthly[:3])
+    # A window is the same as asking for those three months in one go.
+    span = MetricFilters(wave_from=_month(monthly[0]["wave"]), wave_to=_month(monthly[2]["wave"]))
+    velora = next(r for r in funnel(span).data if r["brand"] == "velora")
+    assert first["considered_pct"] == velora["considered_pct"]
+    # Changes compare with the window three months back, never an overlapping one.
+    assert first["vs_wave"] is None
+    assert pooled[3]["vs_wave"] == pooled[0]["wave"]
+
+
+def test_rolling_nps_raw_equals_summary_and_counts_people_once():
+    f = MetricFilters(rolling=3)
+    raw, summary = nps_trend(f, ("velora",), "raw"), nps_trend(f, ("velora",), "summary")
+    assert [(p["wave"], p["nps"]) for p in raw.data] == [(p["wave"], p["nps"]) for p in summary.data]
+    monthly = nps_trend(MetricFilters(), ("velora",))
+    assert raw.n == monthly.n
+
+
+def _month(label: str) -> date:
+    return date(int(label[:4]), int(label[5:]), 1)

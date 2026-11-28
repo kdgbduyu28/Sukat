@@ -65,6 +65,8 @@ class MetricFilters:
     # Not a filter (it changes how people are counted, not who), but every
     # metric needs it, so it travels with the filters.
     weighted: bool = False
+    # Trends only: each point pools this many months (see _windows).
+    rolling: int = 1
 
 
 @dataclass
@@ -306,24 +308,77 @@ def nps_trend(
         .annotate(**totals)
         .order_by("wave__month", "current_brand__slug")
     )
-    data = []
-    previous: dict[str, tuple[str, NpsCounts]] = {}  # each brand's last month so far
+    by_brand: dict[str, list[tuple[str, dict]]] = {}
     for row in rows:
-        brand = row["current_brand__slug"]
-        counts = _nps_counts(row, f.weighted)
-        point = {
-            "wave": row["wave__month"].strftime("%Y-%m"),
-            "brand": brand,
-            "nps": counts.nps,
-            "n": counts.n,
-            # Each point is one brand in one month, often far fewer people
-            # than the whole chart, so every point carries its own warning.
-            "low_base": is_low_base(counts.n),
-        }
-        point.update(_nps_change(counts, previous.get(brand)))
-        previous[brand] = (point["wave"], counts)
-        data.append(point)
-    return Result(data=data, n=sum(row["n"] for row in data), source=resolved)
+        month, brand = row.pop("wave__month"), row.pop("current_brand__slug")
+        by_brand.setdefault(brand, []).append((month.strftime("%Y-%m"), row))
+
+    data = []
+    for brand, months in by_brand.items():
+        for window in _windows(months, f.rolling):
+            counts = _nps_counts(window.now, f.weighted)
+            point = {
+                "wave": window.wave,
+                "window_start": window.start,
+                "brand": brand,
+                "nps": counts.nps,
+                "n": counts.n,
+                # Each point is one brand in one month, often far fewer people
+                # than the whole chart, so every point carries its own warning.
+                "low_base": is_low_base(counts.n),
+            }
+            before = (
+                (window.before_wave, _nps_counts(window.before, f.weighted))
+                if window.before is not None
+                else None
+            )
+            point.update(_nps_change(counts, before))
+            data.append(point)
+    data.sort(key=lambda p: (p["wave"], p["brand"]))
+    # Pooled windows share months, so count each month's people once.
+    n = sum(row["n"] or 0 for months in by_brand.values() for _, row in months)
+    return Result(data=data, n=n, source=resolved)
+
+
+@dataclass(frozen=True)
+class Window:
+    wave: str  # the window's last month, where the point is drawn
+    start: str  # its first month
+    now: dict  # raw sums over the window
+    before: dict | None  # raw sums over the window just before it
+    before_wave: str | None
+
+
+def _windows(months: list[tuple[str, dict]], size: int) -> list[Window]:
+    """Pool consecutive months into rolling windows of `size`, from raw sums.
+
+    Survey trackers often show a 3-month rolling average: three times the
+    people per point, so less month-to-month noise. Each point is compared
+    with the window just before it that shares no months (three months
+    earlier), because overlapping windows contain the same people and a z
+    test needs independent samples. With size 1 this is plain month on month.
+
+    "Consecutive" means consecutive months that have data, as elsewhere.
+    The first size - 1 months have no full window and are left out.
+    """
+    def pooled(end: int) -> dict:
+        total: dict = {}
+        for _, raw in months[end - size + 1 : end + 1]:
+            total = _add(total, raw)
+        return total
+
+    windows = []
+    for i in range(size - 1, len(months)):
+        j = i - size
+        has_before = j >= size - 1
+        windows.append(Window(
+            wave=months[i][0],
+            start=months[i - size + 1][0],
+            now=pooled(i),
+            before=pooled(j) if has_before else None,
+            before_wave=months[j][0] if has_before else None,
+        ))
+    return windows
 
 
 def _nps_change(now: NpsCounts, before: tuple[str, NpsCounts] | None) -> dict:
@@ -471,12 +526,13 @@ def funnel_trend(f: MetricFilters, brand: str, source: RequestedSource = "auto")
         .annotate(**_rating_totals(resolved, f.weighted))
         .order_by("month")
     )
+    months = [(row.pop("month").strftime("%Y-%m"), row) for row in rows]
     data = []
-    before: tuple[str, FunnelCounts] | None = None
-    for row in rows:
-        c = _funnel_counts(row, f.weighted)
+    for window in _windows(months, f.rolling):
+        c = _funnel_counts(window.now, f.weighted)
         point = {
-            "wave": row["month"].strftime("%Y-%m"),
+            "wave": window.wave,
+            "window_start": window.start,
             "shown": c.shown,
             "aware_pct": _pct(c.aware, c.base),
             "considered_pct": _pct(c.considered, c.base),
@@ -486,16 +542,16 @@ def funnel_trend(f: MetricFilters, brand: str, source: RequestedSource = "auto")
             "significant": False,
             "vs_wave": None,
         }
-        if before is not None:
-            wave, then = before
+        if window.before is not None:
+            then = _funnel_counts(window.before, f.weighted)
             z = proportion_z(c.considered, c.base, then.considered, then.base)
             point["change"] = round(point["considered_pct"] - _pct(then.considered, then.base), 1)
             point["significant"] = is_significant(z, c.shown, then.shown)
-            point["vs_wave"] = wave
-        before = (point["wave"], c)
+            point["vs_wave"] = window.before_wave
         data.append(point)
-    # Everyone shown the brand once per survey, so "shown" counts people.
-    return Result(data=data, n=sum(row["shown"] for row in data), source=resolved)
+    # Everyone is shown a brand once per survey, so "shown" counts people;
+    # pooled windows share months, so each month is counted once.
+    return Result(data=data, n=sum(row["shown"] or 0 for _, row in months), source=resolved)
 
 
 def driver_profile(f: MetricFilters, brand: str, source: RequestedSource = "auto") -> Result:

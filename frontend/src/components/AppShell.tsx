@@ -3,6 +3,7 @@ import { API_BASE } from "../api";
 import { useAuth } from "../auth";
 import { linkProps, useLocation } from "../router";
 import { toggleTheme, useDark } from "../theme";
+import { CommandPalette, PaletteButton } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import { SaveViewButton } from "./SaveViewButton";
 
@@ -14,7 +15,7 @@ const NAV = [
   { to: "/switching", label: "Switching", match: (path: string) => path === "/switching" },
   { to: "/saved", label: "Saved", match: (path: string) => path === "/saved" },
 ];
-const CARRIED = ["wave_from", "wave_to", "weighted", "age_band", "gender", "region", "fuel_type", "current_brand"];
+const CARRIED = ["wave_from", "wave_to", "weighted", "rolling", "age_band", "gender", "region", "fuel_type", "current_brand"];
 
 /** Header, navigation and page frame shared by every signed-in page. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -43,6 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="muted block text-xs">UK car-buyer survey · sample data</span>
           </span>
         </a>
+        <PaletteButton />
         {path !== "/saved" && path !== "/data" && <SaveViewButton />}
         <NotificationBell />
         <button
@@ -87,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       {children}
+      <CommandPalette />
       <footer className="muted pb-4 pt-2 text-center text-xs print:hidden">
         All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.{" "}
         <a {...linkProps("/about")} className="link">How it works</a> ·{" "}

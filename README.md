@@ -48,6 +48,12 @@ The brands are invented and no respondent is a real person.
   and a listener writes the alerts.
 - **Audience size:** filters show roughly how many UK motorists the group
   represents, from its weighted share.
+- **3-month rolling average:** a switch pools each trend point with the two
+  months before it (three times the people, less noise). Changes are then
+  tested against the previous non-overlapping window, since overlapping
+  windows share respondents.
+- **Rival on the brand chart:** put another brand's NPS line next to this one.
+- **Quick jump:** Ctrl/⌘ K (or /) goes to any page, brand or saved view.
 - **Notes on months:** pin "price rise announced" to a month and it shows as
   a numbered line on that brand's trend charts (or on every brand's).
 - **Data dictionary:** every question and code, and each month's sample

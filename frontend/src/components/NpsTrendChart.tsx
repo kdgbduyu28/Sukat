@@ -20,6 +20,7 @@ export function pivotTrend(rows: NpsTrendRow[]) {
     const entry = byWave.get(row.wave) ?? { wave: row.wave };
     entry[row.brand] = row.nps;
     entry[`${row.brand}__low`] = row.low_base;
+    if (row.window_start && row.window_start !== row.wave) entry[`${row.brand}__from`] = row.window_start;
     if (row.significant !== undefined) {
       entry[`${row.brand}__sig`] = row.significant;
       entry[`${row.brand}__chg`] = row.change ?? null;

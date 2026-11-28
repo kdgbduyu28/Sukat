@@ -61,7 +61,7 @@ export function Dashboard({ meta }: { meta: Meta }) {
 
   return (
     <>
-      <FilterBar meta={meta} filters={filters} onChange={setFilters} />
+      <FilterBar meta={meta} filters={filters} onChange={setFilters} showRolling />
       <UnderTheHood
         metas={[
           ["NPS trend", trend.data?.meta],

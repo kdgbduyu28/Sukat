@@ -11,6 +11,7 @@ export interface Filters {
   fuelTypes: string[];
   currentBrands: string[]; // people who drive these brands
   weighted?: boolean; // count people by survey weight (how, not who)
+  rolling?: 3; // trends pool 3 months per point (how, not who)
 }
 
 export interface EnvelopeMeta {
@@ -50,6 +51,7 @@ export interface Change {
 
 export interface NpsTrendRow extends Change {
   wave: string;
+  window_start?: string; // first month pooled into the point (= wave unless rolling)
   brand: string;
   nps: number | null;
   n: number;
@@ -103,6 +105,7 @@ export interface BrandNpsRow {
 
 export interface FunnelTrendRow extends Change {
   wave: string;
+  window_start?: string;
   shown: number;
   aware_pct: number;
   considered_pct: number;

@@ -21,6 +21,9 @@ export function FunnelTrendChart({ rows, notes }: { rows: FunnelTrendRow[]; note
     aware_pct__low: row.low_base,
     considered_pct__low: row.low_base,
     preferred_pct__low: row.low_base,
+    ...(row.window_start && row.window_start !== row.wave
+      ? { aware_pct__from: row.window_start, considered_pct__from: row.window_start, preferred_pct__from: row.window_start }
+      : {}),
   }));
   return (
     <>

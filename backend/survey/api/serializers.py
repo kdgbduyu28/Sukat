@@ -80,6 +80,12 @@ class MetricFilterSerializer(serializers.Serializer):
         default=False,
         help_text="Weight respondents to the UK population (age, gender, region).",
     )
+    rolling = serializers.ChoiceField(
+        [1, 3],
+        default=1,
+        help_text="Trends only: pool each point with the months before it (3 = rolling "
+        "3-month average). Changes are then tested against the previous non-overlapping window.",
+    )
     source = serializers.ChoiceField(
         ["auto", "raw", "summary"],
         default="auto",
@@ -105,6 +111,7 @@ class MetricFilterSerializer(serializers.Serializer):
             fuel_types=v.get("fuel_type", ()),
             current_brands=v.get("current_brand", ()),
             weighted=v.get("weighted", False),
+            rolling=int(v.get("rolling", 1)),
         )
 
 
@@ -187,6 +194,7 @@ class ChangeFields(serializers.Serializer):
 
 class NpsTrendRowSerializer(ChangeFields):
     wave = serializers.CharField()
+    window_start = serializers.CharField(help_text="First month pooled into this point.")
     brand = serializers.CharField()
     nps = serializers.FloatField(allow_null=True)
     n = serializers.IntegerField()
@@ -217,6 +225,7 @@ class BrandNpsRowSerializer(serializers.Serializer):
 
 class FunnelTrendRowSerializer(ChangeFields):
     wave = serializers.CharField()
+    window_start = serializers.CharField(help_text="First month pooled into this point.")
     shown = serializers.IntegerField()
     aware_pct = serializers.FloatField()
     considered_pct = serializers.FloatField()
