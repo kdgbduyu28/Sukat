@@ -40,6 +40,12 @@ The brands are invented and no respondent is a real person.
 - **Shareable and saved views:** the page, filters and panel settings all live
   in the URL. "Save view" keeps one under a name. Each "Try the demo" visitor
   gets their own temporary account, deleted after 24 hours.
+- **Watchlist and alerts:** watch a brand and get an in-app alert when it
+  moves significantly. The importer sends a Django signal when a month lands,
+  and a listener writes the alerts.
+- **Audience size:** filters show roughly how many UK motorists the group
+  represents, from its weighted share.
+- **Print / PDF brand reports** and a public **How it works** page.
 - **Monthly data import:** upload a new survey month as CSV in the Django
   admin. The whole file is validated first, then bulk-loaded with `COPY`,
   weighted, and the summaries are rebuilt. Every upload is logged.
@@ -134,6 +140,7 @@ make bench          # time each metric on raw vs summary tables
 | `backend/survey/weighting.py` | Rim weighting and effective base |
 | `backend/survey/importer.py` | Monthly CSV import (validate, `COPY`, re-weight, rebuild) |
 | `backend/survey/api/caching.py` | Response cache keyed by data version |
+| `backend/survey/signals.py`, `alerts.py` | `wave_loaded` signal and watched-brand alerts |
 | `backend/survey/api/` | Serializers, views, URLs, rate limits |
 | `frontend/src/router.ts`, `filters.ts` | URL state |
 | `frontend/src/components/` | Pages and charts |

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { demoLogin, login } from "../api";
 import { useAuth } from "../auth";
+import { linkProps } from "../router";
 
 export function Login() {
   const { setToken } = useAuth();
@@ -36,7 +37,8 @@ export function Login() {
           </div>
           <p className="muted mt-2 text-sm">
             Survey insights for UK car buyers: brand funnels, NPS trends and segment comparisons over a
-            Django REST API. All data is generated.
+            Django REST API. All data is generated.{" "}
+            <a {...linkProps("/about")} className="link">How it works</a>
           </p>
         </div>
         <button

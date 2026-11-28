@@ -3,6 +3,7 @@ import { API_BASE } from "../api";
 import { useAuth } from "../auth";
 import { linkProps, useLocation } from "../router";
 import { toggleTheme, useDark } from "../theme";
+import { NotificationBell } from "./NotificationBell";
 import { SaveViewButton } from "./SaveViewButton";
 
 const NAV = [
@@ -32,8 +33,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-4">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-4 print:max-w-none print:p-0">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
         <a {...linkProps("/")} className="mr-auto flex items-center gap-2">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
           <span>
@@ -42,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </a>
         {path !== "/saved" && <SaveViewButton />}
+        <NotificationBell />
         <button
           type="button"
           onClick={toggleTheme}
@@ -84,8 +86,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       {children}
-      <footer className="muted pb-4 pt-2 text-center text-xs">
-        All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.
+      <footer className="muted pb-4 pt-2 text-center text-xs print:hidden">
+        All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.{" "}
+        <a {...linkProps("/about")} className="link">How it works</a>
       </footer>
     </div>
   );

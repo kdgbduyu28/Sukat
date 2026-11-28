@@ -4,7 +4,7 @@ import { apiGet, apiSend } from "./api";
 import { useAuth } from "./auth";
 import { CLEARED_FILTER_PARAMS, filterParams, filtersFromParams } from "./filters";
 import { useLocation, useSetParams } from "./router";
-import type { Filters, Me, Meta, Option, SavedView } from "./types";
+import type { Filters, Me, Meta, Notifications, Option, SavedView } from "./types";
 
 /** GET an API path with the signed-in user's token, cached by React Query. */
 export function useApi<T>(path: string | null) {
@@ -91,4 +91,44 @@ export function useLabels(meta?: Meta): { label: LabelFn; brandName: (slug: stri
     const label: LabelFn = (field, value) => map.get(field)?.get(value) ?? value;
     return { label, brandName: (slug: string) => label("brands", slug) };
   }, [meta]);
+}
+
+const WATCHLIST = "/api/watchlist/";
+const NOTIFICATIONS = "/api/notifications/";
+
+/** Brands you watch, plus watch / unwatch. Watching can create an alert at once. */
+export function useWatchlist() {
+  const { token } = useAuth();
+  const queryClient = useQueryClient();
+  const list = useApi<{ brands: string[] }>(WATCHLIST);
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: [WATCHLIST] });
+    queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS] });
+  };
+  const watch = useMutation({
+    mutationFn: (brand: string) => apiSend("POST", WATCHLIST, token!, { brand }),
+    onSuccess: refresh,
+  });
+  const unwatch = useMutation({
+    mutationFn: (brand: string) => apiSend("DELETE", `${WATCHLIST}${brand}/`, token!),
+    onSuccess: refresh,
+  });
+  return { brands: list.data?.brands ?? [], watch, unwatch };
+}
+
+/** Your alerts, checked once a minute, plus "mark all read". */
+export function useNotifications() {
+  const { token } = useAuth();
+  const queryClient = useQueryClient();
+  const list = useQuery({
+    queryKey: [NOTIFICATIONS, token],
+    queryFn: () => apiGet<Notifications>(NOTIFICATIONS, token!),
+    enabled: Boolean(token),
+    refetchInterval: 60_000,
+  });
+  const markRead = useMutation({
+    mutationFn: () => apiSend<Notifications>("POST", `${NOTIFICATIONS}read/`, token!),
+    onSuccess: (data) => queryClient.setQueryData([NOTIFICATIONS, token], data),
+  });
+  return { list, markRead };
 }

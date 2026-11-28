@@ -13,7 +13,7 @@ from rest_framework import serializers
 
 from ..choices import AgeBand, FuelType, Gender, Region
 from ..metrics import DIMENSION_CHOICES, MetricFilters
-from ..models import Brand, Respondent, SavedView
+from ..models import Brand, Notification, Respondent, SavedView
 
 
 def brand_slugs() -> list[str]:
@@ -421,3 +421,43 @@ class MoversSerializer(serializers.Serializer):
     previous = serializers.CharField(allow_null=True)
     data = CompareRowSerializer(many=True, help_text="a = latest month, b = previous month.")
     meta = EnvelopeMetaSerializer()
+
+
+# --- watchlist, alerts, audience -------------------------------------------------
+
+
+class WatchSerializer(serializers.Serializer):
+    brand = serializers.SlugField()
+
+    def validate_brand(self, value):
+        if value not in brand_slugs():
+            raise serializers.ValidationError(f"Unknown brand: {value}.")
+        return value
+
+
+class WatchlistSerializer(serializers.Serializer):
+    brands = serializers.ListField(child=serializers.CharField())
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    brand = serializers.SlugRelatedField(slug_field="slug", read_only=True)
+    brand_name = serializers.CharField(source="brand.name", read_only=True)
+    wave = serializers.CharField(source="wave.label", read_only=True)
+
+    class Meta:
+        model = Notification
+        fields = [
+            "id", "brand", "brand_name", "wave", "kind", "change", "value", "read", "created_at",
+        ]
+
+
+class NotificationsSerializer(serializers.Serializer):
+    unread = serializers.IntegerField()
+    items = NotificationSerializer(many=True)
+
+
+class AudienceSerializer(serializers.Serializer):
+    n = serializers.IntegerField(help_text="People in the sample.")
+    share_pct = serializers.FloatField(help_text="Weighted share of everyone in the same months.")
+    people = serializers.IntegerField(help_text="Estimated UK motorists (illustrative).")
+    population = serializers.IntegerField()

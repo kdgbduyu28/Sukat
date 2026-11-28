@@ -34,3 +34,12 @@ body {
 .recharts-wrapper *:focus {
   outline: none;
 }
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body {
+    background: white;
+  }
+}

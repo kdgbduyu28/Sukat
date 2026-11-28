@@ -224,3 +224,53 @@ class ImportJob(models.Model):
 
     def __str__(self):
         return f"{self.month:%Y-%m} · {self.filename} · {self.get_status_display()}"
+
+
+class WatchedBrand(models.Model):
+    """A brand someone wants to hear about when it moves."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="watched_brands"
+    )
+    brand = models.ForeignKey(Brand, on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["brand__name"]
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "brand"], name="watch_brand_once")
+        ]
+
+    def __str__(self):
+        return f"{self.owner} watches {self.brand}"
+
+
+class Notification(models.Model):
+    """"Velora's consideration fell 9.8 points in 2026-12", for one person."""
+
+    class Kind(models.TextChoices):
+        CONSIDERATION = "consideration", "Consideration"
+        NPS = "nps", "NPS"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
+    )
+    brand = models.ForeignKey(Brand, on_delete=models.CASCADE, related_name="+")
+    wave = models.ForeignKey(Wave, on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    change = models.FloatField(help_text="Points since the month before.")
+    value = models.FloatField(null=True, help_text="The new value.")
+    read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            # One alert per brand, month and metric, however often it's checked.
+            models.UniqueConstraint(
+                fields=["owner", "brand", "wave", "kind"], name="one_alert_per_change"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.brand} {self.kind} {self.change:+} ({self.wave})"

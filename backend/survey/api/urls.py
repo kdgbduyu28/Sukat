@@ -10,6 +10,11 @@ router.register("views", views.SavedViewViewSet, basename="saved-view")
 
 urlpatterns = [
     path("me/", views.MeView.as_view(), name="me"),
+    path("watchlist/", views.WatchlistView.as_view(), name="watchlist"),
+    path("watchlist/<slug:slug>/", views.UnwatchView.as_view(), name="unwatch"),
+    path("notifications/", views.NotificationsView.as_view(), name="notifications"),
+    path("notifications/read/", views.NotificationsReadView.as_view(), name="notifications-read"),
+    path("audience/", views.AudienceView.as_view(), name="audience"),
     path("auth/token/", views.TokenLoginView.as_view(), name="token"),
     path("auth/demo/", views.DemoLoginView.as_view(), name="demo-login"),
     path("health/", views.HealthView.as_view(), name="health"),

@@ -1,7 +1,7 @@
 import { useChartTheme } from "../chartTheme";
 import { ApiError } from "../api";
 import { buildQuery } from "../filters";
-import { useApi, useDebounced, useLabels, useUrlFilters } from "../hooks";
+import { useApi, useDebounced, useLabels, useUrlFilters, useWatchlist } from "../hooks";
 import { linkProps, useLocation, useSetParams } from "../router";
 import type { BrandPage as BrandPageData, Meta } from "../types";
 import { DIMENSIONS } from "../dimensions";
@@ -24,6 +24,8 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
   const { label } = useLabels(meta);
   const page = useApi<BrandPageData>(`/api/brands/${slug}/${query ? `?${query}` : ""}`);
   const by = DIMENSIONS.find((d) => d.value === params.get("by")) ?? DIMENSIONS[3];
+  const { brands: watched, watch, unwatch } = useWatchlist();
+  const watching = watched.includes(slug);
 
   if (page.error instanceof ApiError && page.error.status === 404) {
     return (
@@ -54,8 +56,26 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
     <>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="mr-auto">
-          <a {...linkProps(`/brands${query ? `?${query}` : ""}`)} className="link text-xs">← All brands</a>
+          <a {...linkProps(`/brands${query ? `?${query}` : ""}`)} className="link text-xs print:hidden">← All brands</a>
           <h1 className="text-2xl font-semibold">{name}</h1>
+          <p className="muted hidden text-xs print:block">
+            Sukat brand report · {describeFilters(query)} · printed {new Date().toLocaleDateString()}
+          </p>
+          <div className="mt-2 flex gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={() => (watching ? unwatch : watch).mutate(slug)}
+              disabled={watch.isPending || unwatch.isPending}
+              aria-pressed={watching}
+              className={`chip ${watching ? "chip-on" : "chip-off"}`}
+              title="Get an alert when this brand's consideration or NPS changes significantly"
+            >
+              {watching ? "★ Watching" : "☆ Watch"}
+            </button>
+            <button type="button" onClick={() => window.print()} className="chip chip-off">
+              Print / PDF
+            </button>
+          </div>
         </div>
         {data && (
           <dl className="flex gap-6 text-sm tabular-nums">
@@ -184,4 +204,10 @@ function Stat({ term, value, note }: { term: string; value: string | number; not
 
 function Empty() {
   return <p className="muted text-sm">Nobody matches these filters.</p>;
+}
+
+/** The filters behind a printed report, in a few words. */
+function describeFilters(query: string): string {
+  if (!query) return "everyone, all months";
+  return decodeURIComponent(query).replace(/&/g, " · ").replace(/=/g, ": ").replace(/_/g, " ");
 }

@@ -18,7 +18,10 @@ function stored(): "light" | "dark" | null {
   }
 }
 
+let printing = false;
+
 export function isDark(): boolean {
+  if (printing) return false;
   return (stored() ?? (media?.matches ? "dark" : "light")) === "dark";
 }
 
@@ -43,3 +46,15 @@ export function useDark(): boolean {
     return () => listeners.delete(listener);
   }, isDark);
 }
+
+// Print in light colours whatever the screen uses: dark pages waste ink and
+// some printers drop backgrounds anyway. Charts redraw too, since they read
+// isDark() through useDark(), and external-store updates render at once.
+window.addEventListener?.("beforeprint", () => {
+  printing = true;
+  apply();
+});
+window.addEventListener?.("afterprint", () => {
+  printing = false;
+  apply();
+});

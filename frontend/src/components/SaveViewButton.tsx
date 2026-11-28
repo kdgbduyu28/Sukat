@@ -27,7 +27,7 @@ export function SaveViewButton() {
   }
 
   return (
-    <div className="relative">
+    <div className="relative print:hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

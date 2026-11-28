@@ -412,3 +412,68 @@ def test_movers_endpoint(client):
 def test_brand_page_has_owners(client):
     owners = client.get("/api/brands/arden/").json()["owners"]["data"]
     assert [row["group"] for row in owners] == ["drivers", "market"]
+
+
+# --- v5: watchlist, alerts, audience ---------------------------------------------
+
+
+def test_watch_and_unwatch():
+    me = _visitor()
+    assert me.get("/api/watchlist/").json() == {"brands": []}
+    assert me.post("/api/watchlist/", {"brand": "velora"}, format="json").status_code == 201
+    me.post("/api/watchlist/", {"brand": "velora"}, format="json")  # twice is fine
+    assert me.get("/api/watchlist/").json() == {"brands": ["velora"]}
+    assert me.delete("/api/watchlist/velora/").json() == {"brands": []}
+    assert me.post("/api/watchlist/", {"brand": "nope"}, format="json").status_code == 400
+
+
+def test_watching_checks_the_latest_month(monkeypatch):
+    from survey import alerts
+
+    monkeypatch.setattr(
+        alerts, "_significant_changes", lambda wave: [("velora", "consideration", -9.8, 23.4)]
+    )
+    me, other = _visitor(), _visitor()
+    me.post("/api/watchlist/", {"brand": "velora"}, format="json")
+    body = me.get("/api/notifications/").json()
+    assert body["unread"] == 1
+    alert = body["items"][0]
+    assert (alert["brand"], alert["kind"], alert["change"]) == ("velora", "consideration", -9.8)
+    assert alert["wave"] == "2026-11"
+    # Only the watcher hears about it, and only once.
+    assert other.get("/api/notifications/").json()["unread"] == 0
+    me.post("/api/watchlist/", {"brand": "velora"}, format="json")
+    assert me.get("/api/notifications/").json()["unread"] == 1
+    assert me.post("/api/notifications/read/").json()["unread"] == 0
+
+
+def test_import_alerts_watchers(monkeypatch):
+    import io
+    from datetime import date
+
+    from django.contrib.auth import get_user_model
+    from django.core.management import call_command
+
+    from survey import alerts
+    from survey.importer import import_wave
+    from survey.models import Brand, Notification, WatchedBrand
+
+    owner = get_user_model().objects.create_user("watcher")
+    WatchedBrand.objects.create(owner=owner, brand=Brand.objects.get(slug="arden"))
+    monkeypatch.setattr(
+        alerts, "_significant_changes", lambda wave: [("arden", "nps", 5.0, 12.0)]
+    )
+    out = io.StringIO()
+    call_command("sample_wave_csv", month="2026-12", respondents=60, stdout=out)
+    import_wave(date(2026, 12, 1), out.getvalue().encode(), "wave.csv")
+    alert = Notification.objects.get(owner=owner)
+    assert alert.wave.label == "2026-12" and alert.kind == "nps"
+
+
+def test_audience(client):
+    everyone = client.get("/api/audience/").json()
+    assert everyone["share_pct"] == 100.0
+    assert everyone["people"] == everyone["population"]
+    london = client.get("/api/audience/?region=london").json()
+    assert 0 < london["share_pct"] < 100
+    assert london["n"] < everyone["n"]

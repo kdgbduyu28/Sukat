@@ -2,6 +2,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-qu
 import { useState } from "react";
 import { ApiError, UnauthorizedError } from "./api";
 import { AuthProvider, useAuth } from "./auth";
+import { AboutPage } from "./components/AboutPage";
 import { AppShell } from "./components/AppShell";
 import { BrandPage } from "./components/BrandPage";
 import { BrandsPage } from "./components/BrandsPage";
@@ -38,6 +39,7 @@ function Pages() {
 
 function Root() {
   const { token, logout } = useAuth();
+  const { path } = useLocation();
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -61,7 +63,9 @@ function Root() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {token ? (
+      {path === "/about" ? (
+        <AboutPage />
+      ) : token ? (
         <AppShell>
           <Pages />
         </AppShell>

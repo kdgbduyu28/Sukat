@@ -212,3 +212,27 @@ export interface Movers {
   data: CompareRow[]; // a = latest month, b = previous month
   meta: EnvelopeMeta;
 }
+
+export interface AppNotification {
+  id: number;
+  brand: string;
+  brand_name: string;
+  wave: string;
+  kind: "consideration" | "nps";
+  change: number;
+  value: number | null;
+  read: boolean;
+  created_at: string;
+}
+
+export interface Notifications {
+  unread: number;
+  items: AppNotification[];
+}
+
+export interface Audience {
+  n: number;
+  share_pct: number;
+  people: number;
+  population: number;
+}

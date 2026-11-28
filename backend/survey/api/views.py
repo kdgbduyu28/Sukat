@@ -33,11 +33,17 @@ from rest_framework.views import APIView
 
 from .. import metrics
 from ..choices import AgeBand, FuelType, Gender, Region
-from ..models import Brand, SavedView, Wave
+from ..alerts import check_latest_for
+from ..models import Brand, Notification, SavedView, Wave, WatchedBrand
 from .caching import cached_response
 from .serializers import (
+    AudienceSerializer,
     MeSerializer,
+    NotificationsSerializer,
+    NotificationSerializer,
     SavedViewSerializer,
+    WatchlistSerializer,
+    WatchSerializer,
     BrandNpsRowSerializer,
     BrandPageSerializer,
     BreakdownParams,
@@ -484,3 +490,69 @@ class RespondentExportView(APIView):
         response["X-Total-Count"] = str(total)
         response["X-Truncated"] = "true" if total > EXPORT_LIMIT else "false"
         return response
+
+
+# --- watchlist, alerts, audience -------------------------------------------------
+
+
+def _watchlist(user) -> dict:
+    return {"brands": list(user.watched_brands.values_list("brand__slug", flat=True))}
+
+
+class WatchlistView(APIView):
+    """GET your watched brands; POST {"brand": slug} to watch one."""
+
+    @extend_schema(responses=WatchlistSerializer)
+    def get(self, request):
+        return Response(_watchlist(request.user))
+
+    @extend_schema(request=WatchSerializer, responses=WatchlistSerializer)
+    def post(self, request):
+        params = WatchSerializer(data=request.data)
+        params.is_valid(raise_exception=True)
+        brand = Brand.objects.get(slug=params.validated_data["brand"])
+        WatchedBrand.objects.get_or_create(owner=request.user, brand=brand)
+        check_latest_for(request.user, brand)  # alert at once if it just moved
+        return Response(_watchlist(request.user), status=201)
+
+
+class UnwatchView(APIView):
+    """DELETE /api/watchlist/<slug>/ stops watching a brand."""
+
+    @extend_schema(responses=WatchlistSerializer)
+    def delete(self, request, slug):
+        WatchedBrand.objects.filter(owner=request.user, brand__slug=slug).delete()
+        return Response(_watchlist(request.user))
+
+
+class NotificationsView(APIView):
+    """Your latest 30 alerts and how many are unread."""
+
+    @extend_schema(responses=NotificationsSerializer)
+    def get(self, request):
+        mine = Notification.objects.filter(owner=request.user)
+        items = mine.select_related("brand", "wave")[:30]
+        return Response(
+            {
+                "unread": mine.filter(read=False).count(),
+                "items": NotificationSerializer(items, many=True).data,
+            }
+        )
+
+
+class NotificationsReadView(APIView):
+    """POST marks all your alerts as read."""
+
+    @extend_schema(request=None, responses=NotificationsSerializer)
+    def post(self, request):
+        Notification.objects.filter(owner=request.user, read=False).update(read=True)
+        return NotificationsView().get(request)
+
+
+@extend_schema(parameters=[MetricFilterSerializer], responses=AudienceSerializer)
+class AudienceView(APIView):
+    """How many people the filters describe, and roughly how many UK motorists."""
+
+    def get(self, request):
+        filters, _ = _filters(request.query_params)
+        return cached_response(request, lambda: metrics.audience(filters))

@@ -13,8 +13,10 @@ from .models import (
     ImportJob,
     Respondent,
     SavedView,
+    Notification,
     SummaryBuild,
     Wave,
+    WatchedBrand,
 )
 
 
@@ -125,3 +127,16 @@ class ImportJobAdmin(ReadOnlyAdmin):
             "opts": self.model._meta,
         }
         return TemplateResponse(request, "admin/survey/importjob/upload.html", context)
+
+
+@admin.register(WatchedBrand)
+class WatchedBrandAdmin(admin.ModelAdmin):
+    list_display = ["owner", "brand", "created_at"]
+    list_select_related = ["owner", "brand"]
+
+
+@admin.register(Notification)
+class NotificationAdmin(ReadOnlyAdmin):
+    list_display = ["created_at", "owner", "brand", "wave", "kind", "change", "read"]
+    list_filter = ["kind", "read"]
+    list_select_related = ["owner", "brand", "wave"]

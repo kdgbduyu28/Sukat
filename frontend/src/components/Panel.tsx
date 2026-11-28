@@ -24,7 +24,7 @@ interface Props {
 export function Panel({ title, subtitle, meta, loading, error, controls, table, className = "", children }: Props) {
   const [showTable, setShowTable] = useState(false);
   return (
-    <section className={`card flex min-w-0 flex-col ${className}`}>
+    <section className={`card flex min-w-0 flex-col print:break-inside-avoid print:shadow-none ${className}`}>
       <header className="mb-3 flex flex-wrap items-start gap-2">
         <div className="mr-auto min-w-0">
           <h2 className="font-semibold">{title}</h2>
@@ -33,7 +33,7 @@ export function Panel({ title, subtitle, meta, loading, error, controls, table, 
         {meta && <LowBaseBadge n={meta.n} />}
         {loading && <span className="muted text-xs">Updating…</span>}
         {table && (
-          <>
+          <span className="flex gap-2 print:hidden">
             <button type="button" onClick={() => setShowTable((v) => !v)} className="link text-xs">
               {showTable ? "Chart" : "Table"}
             </button>
@@ -45,10 +45,10 @@ export function Panel({ title, subtitle, meta, loading, error, controls, table, 
             >
               CSV
             </button>
-          </>
+          </span>
         )}
       </header>
-      {controls && <div className="mb-3 flex flex-wrap gap-2">{controls}</div>}
+      {controls && <div className="mb-3 flex flex-wrap gap-2 print:hidden">{controls}</div>}
       {error ? (
         <p className="text-sm text-red-600 dark:text-red-400">Couldn't load this panel. {describeError(error)}</p>
       ) : showTable && table ? (

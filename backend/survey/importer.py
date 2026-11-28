@@ -32,6 +32,7 @@ from django.db import connection, transaction
 
 from .choices import AgeBand, FuelType, Gender, IntentWindow, Region
 from .models import Brand, ImportJob, Wave
+from .signals import wave_loaded
 from .summaries import rebuild_summaries
 from .weighting import apply_weights
 
@@ -157,7 +158,9 @@ def import_wave(month: date, data: bytes, filename: str, user=None) -> ImportJob
     # then rebuild the summaries so the dashboards include it.
     apply_weights([wave.id])
     rebuild_summaries()
-    return finish(ImportJob.Status.DONE, rows=len(rows))
+    job = finish(ImportJob.Status.DONE, rows=len(rows))
+    wave_loaded.send(sender=ImportJob, wave=wave)  # e.g. alerts for watched brands
+    return job
 
 
 def _copy_rows(wave_id: int, rows: list[ImportRow]) -> None:

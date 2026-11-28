@@ -804,6 +804,29 @@ def movers(f: MetricFilters, source: RequestedSource = "auto") -> dict:
     }
 
 
+# Roughly how many UK adults drive a car of their own. An illustrative round
+# number used only to turn a weighted share into "about N people".
+UK_MOTORISTS = 36_000_000
+
+
+def audience(f: MetricFilters) -> dict:
+    """How big the filtered group is: people in the sample, and its weighted
+    share of everyone surveyed in the same months, as an estimate of how many
+    UK motorists it stands for.
+    """
+    everyone = MetricFilters(wave_from=f.wave_from, wave_to=f.wave_to)
+    sums = {"n": Sum("respondents"), "w": Sum("weight_sum")}
+    group = _respondents(f, "summary").aggregate(**sums)
+    total = _respondents(everyone, "summary").aggregate(**sums)
+    share = (group["w"] or 0) / total["w"] if total["w"] else 0.0
+    return {
+        "n": group["n"] or 0,
+        "share_pct": round(100 * share, 1),
+        "people": int(round(share * UK_MOTORISTS, -4)),  # to the nearest 10,000
+        "population": UK_MOTORISTS,
+    }
+
+
 def respondents_queryset(f: MetricFilters) -> QuerySet:
     """Raw respondents behind the current filters, for the table view."""
     # select_related joins wave and brand in the same query (avoids N+1).

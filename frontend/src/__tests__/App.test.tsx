@@ -33,4 +33,13 @@ describe("App", () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/demo/", { method: "POST" }));
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/meta/", expect.anything()));
   });
+
+  it("shows How it works without signing in", () => {
+    localStorage.clear();
+    window.history.pushState(null, "", "/about");
+    render(<App />);
+    expect(screen.getByRole("heading", { name: /how it works/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /try the demo/i })).toBeNull();
+    window.history.pushState(null, "", "/");
+  });
 });

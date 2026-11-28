@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { countActive, EMPTY_FILTERS } from "../filters";
-import type { Filters, Meta, Option } from "../types";
+import { buildQuery, countActive, EMPTY_FILTERS } from "../filters";
+import { useApi, useDebounced } from "../hooks";
+import type { Audience, Filters, Meta, Option } from "../types";
 
 interface Props {
   meta: Meta;
@@ -68,7 +69,7 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
   const body = open ? "block" : startClosed ? "hidden" : "hidden md:block";
 
   return (
-    <section className="card">
+    <section className="card print:hidden">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -127,6 +128,7 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
           </button>
         )}
       </div>
+      {showWeighting && active > 0 && <AudienceLine filters={filters} />}
       <div className={`${body} mt-3 space-y-3`}>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <ChipGroup label="Age" options={meta.age_bands} selected={filters.ageBands} onToggle={toggleIn("ageBands")} />
@@ -163,5 +165,24 @@ export function WeightingSwitch({ on, onChange }: { on: boolean; onChange: (on: 
       </button>
       <span>Weighted to UK</span>
     </label>
+  );
+}
+
+/** "About 2.4M UK motorists": the filtered group's weighted share of everyone. */
+function AudienceLine({ filters }: { filters: Filters }) {
+  const query = useDebounced(buildQuery({ ...filters, weighted: undefined }), 400);
+  const audience = useApi<Audience>(`/api/audience/?${query}`);
+  if (!audience.data) return null;
+  const { n, share_pct, people, population } = audience.data;
+  const millions = (value: number) =>
+    value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : `${Math.round(value / 1000)}k`;
+  return (
+    <p
+      className="muted mt-2 text-xs"
+      title={`Weighted share of everyone surveyed in the same months, applied to an illustrative ${millions(population)} UK motorists.`}
+    >
+      {n.toLocaleString()} people in the sample · {share_pct}% of motorists · about{" "}
+      <span className="font-medium text-slate-700 dark:text-zinc-200">{millions(people)} UK motorists</span>
+    </p>
   );
 }

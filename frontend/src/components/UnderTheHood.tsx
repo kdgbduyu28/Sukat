@@ -9,7 +9,7 @@ interface Props {
 /** Shows which tables answered each panel and how long the database took. */
 export function UnderTheHood({ metas, forceRaw, onForceRaw }: Props) {
   return (
-    <section className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-dashed border-slate-300 bg-white/60 px-4 py-2 text-xs text-slate-600 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-400">
+    <section className="flex flex-wrap items-center gap-x-6 print:hidden gap-y-2 rounded-xl border border-dashed border-slate-300 bg-white/60 px-4 py-2 text-xs text-slate-600 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-400">
       <span className="font-semibold uppercase tracking-wide" title="Summary tables are pre-aggregated; raw tables hold every response">
         Under the hood
       </span>
