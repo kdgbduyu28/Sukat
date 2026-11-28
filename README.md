@@ -3,7 +3,7 @@
 **Survey insights for UK car buyers: a Django REST Framework API over Postgres,
 with a React + TypeScript dashboard.**
 
-**Live demo: https://sukat.pages.dev** (one click, no sign-up) ·
+**Live demo: https://sukat-insights.pages.dev** (one click, no sign-up) ·
 **API docs: https://sukat-api.onrender.com/api/docs/**
 
 Sukat (Filipino for "measure") turns a large table of survey responses into
@@ -132,8 +132,8 @@ Cloudflare Pages                   Render (Gunicorn)               Neon
   the respondents list uses cursor pagination.
 - **Frontend:** React 19, TypeScript, Vite, Tailwind, TanStack Query,
   Recharts. Routing is a small `pushState` router with all state in the URL.
-- **Quality:** 206 backend tests (pytest-django; including tests proving the
-  summary and raw tables give identical numbers), 27 frontend tests (Vitest +
+- **Quality:** 216 backend tests (pytest-django; including tests proving the
+  summary and raw tables give identical numbers), 29 frontend tests (Vitest +
   Testing Library), ruff, and GitHub Actions CI with a real Postgres service.
 
 ## Run it locally

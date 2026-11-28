@@ -11,6 +11,8 @@ services:
     startCommand: uv run --no-sync python manage.py migrate --noinput && uv run --no-sync gunicorn config.wsgi --workers 2 --timeout 60
     healthCheckPath: /api/health/
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8" # same as CI
       - key: SUKAT_DEBUG
         value: "0"
       - key: SUKAT_SECRET_KEY
@@ -18,4 +20,4 @@ services:
       - key: DATABASE_URL
         sync: false # paste Neon's connection string when Render asks
       - key: SUKAT_CORS_ORIGINS
-        value: https://sukat.pages.dev
+        value: https://sukat-insights.pages.dev
