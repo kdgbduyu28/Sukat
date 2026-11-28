@@ -1006,3 +1006,86 @@ def respondents_queryset(f: MetricFilters) -> QuerySet:
     """Raw respondents behind the current filters, for the table view."""
     # select_related joins wave and brand in the same query (avoids N+1).
     return apply_filters(Respondent.objects.select_related("wave", "current_brand"), f)
+
+
+ShareBy = Literal["current_brand", "fuel_type"]
+
+
+def share_trend(f: MetricFilters, by: ShareBy) -> Result:
+    """Each month, the share of respondents in each brand (who drives what) or fuel type.
+
+    Read from the respondent summary, so it's fast at any size. Weighted,
+    shares are of the weighted total. Each share's move since the previous
+    month is tested like any other percentage (on effective bases).
+    """
+    if by not in ("current_brand", "fuel_type"):
+        raise ValueError("by must be current_brand or fuel_type")
+    key = "current_brand__slug" if by == "current_brand" else "fuel_type"
+    totals = {"n": Sum("respondents"), "w": Sum("weight_sum"), "w_sq": Sum("weight_sq_sum")}
+    qs = _respondents(f, "summary")
+    months = {
+        row["wave__month"]: row for row in qs.values("wave__month").annotate(**totals)
+    }
+    rows = qs.values("wave__month", key).annotate(**totals).order_by("wave__month", key)
+
+    def counts(row: dict, month_row: dict) -> tuple[float, float]:
+        """(hits, base) as effective counts, ready for proportion_z."""
+        if not f.weighted:
+            return row["n"] or 0, month_row["n"] or 0
+        w_all = month_row["w"] or 0.0
+        base = effective_base(w_all, month_row["w_sq"] or 0.0)
+        return ((row["w"] or 0.0) / w_all * base if w_all else 0.0), base
+
+    data = []
+    before: dict[str, tuple[str, float, float, int]] = {}
+    for row in rows:
+        month_row = months[row["wave__month"]]
+        wave = row["wave__month"].strftime("%Y-%m")
+        hits, base = counts(row, month_row)
+        point = {
+            "wave": wave, "value": row[key], "share_pct": _pct(hits, base), "n": row["n"] or 0,
+            "change": None, "significant": False, "vs_wave": None,
+        }
+        if row[key] in before:
+            then_wave, then_hits, then_base, then_n = before[row[key]]
+            point["change"] = round(point["share_pct"] - _pct(then_hits, then_base), 1)
+            z = proportion_z(hits, base, then_hits, then_base)
+            point["significant"] = is_significant(z, month_row["n"] or 0, then_n)
+            point["vs_wave"] = then_wave
+        before[row[key]] = (wave, hits, base, month_row["n"] or 0)
+        data.append(point)
+    return Result(data=data, n=sum(m["n"] or 0 for m in months.values()), source="summary")
+
+
+def sample_balance(wave: Wave | None = None) -> dict:
+    """How one month's sample compares with the UK, before and after weighting.
+
+    For each age band, gender and region: the share of respondents, the
+    weighted share and the UK target. The gap between the first and the
+    last is what weighting has to fix; the weighted column shows it did.
+    """
+    from .weighting import TARGETS
+
+    wave = wave or Wave.objects.order_by("-month").first()
+    if wave is None:
+        return {"wave": None, "rows": [], "n": 0}
+    qs = RespondentSummary.objects.filter(wave=wave)
+    total = qs.aggregate(n=Sum("respondents"), w=Sum("weight_sum"))
+    n, w = total["n"] or 0, total["w"] or 0.0
+    out = []
+    for dimension, targets in TARGETS.items():
+        labels = dict(DIMENSION_CHOICES[dimension].choices)
+        got = {
+            row[dimension]: row
+            for row in qs.values(dimension).annotate(n=Sum("respondents"), w=Sum("weight_sum"))
+        }
+        for value, target in targets.items():
+            row = got.get(value, {})
+            out.append({
+                "dimension": dimension, "value": value, "label": labels.get(value, value),
+                "sample_pct": _pct(row.get("n") or 0, n),
+                "weighted_pct": _pct(row.get("w") or 0.0, w),
+                "target_pct": round(100 * target, 1),
+                "n": row.get("n") or 0,
+            })
+    return {"wave": wave.label, "rows": out, "n": n}

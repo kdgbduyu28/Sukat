@@ -154,3 +154,9 @@ export function useAnnotations(brand: string) {
   });
   return { notes: list.data ?? [], add, remove };
 }
+
+/** Your market-wide notes (no brand), for charts that show several brands. */
+export function useMarketNotes(): Annotation[] {
+  const list = useApi<Annotation[]>(ANNOTATIONS);
+  return useMemo(() => (list.data ?? []).filter((note) => note.brand === null), [list.data]);
+}

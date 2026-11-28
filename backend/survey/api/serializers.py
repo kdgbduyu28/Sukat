@@ -354,7 +354,9 @@ class MeSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField(allow_null=True)
 
 
-SAVED_VIEW_PAGES = ("/", "/brands", "/compare", "/crosstab", "/switching", "/insights", "/comments")
+SAVED_VIEW_PAGES = (
+    "/", "/brands", "/compare", "/crosstab", "/switching", "/insights", "/comments", "/market",
+)
 
 
 class SavedViewSerializer(serializers.ModelSerializer):
@@ -623,3 +625,37 @@ class VerbatimsSerializer(serializers.Serializer):
     total = serializers.IntegerField(help_text="Comments matching filters, search and sentiment.")
     matching = serializers.IntegerField(help_text="Of those, in the chosen theme.")
     meta = EnvelopeMetaSerializer()
+
+
+# --- market shares and sample balance -------------------------------------------
+
+
+class ShareTrendParams(MetricFilterSerializer):
+    by = serializers.ChoiceField(["current_brand", "fuel_type"])
+
+
+class ShareTrendRowSerializer(ChangeFields):
+    wave = serializers.CharField()
+    value = serializers.CharField(help_text="Brand slug or fuel type.")
+    share_pct = serializers.FloatField()
+    n = serializers.IntegerField(help_text="Respondents in this group that month.")
+
+
+class SampleBalanceParams(serializers.Serializer):
+    wave = MonthField(required=False, help_text="YYYY-MM; the latest month if left out.")
+
+
+class SampleBalanceRowSerializer(serializers.Serializer):
+    dimension = serializers.CharField()
+    value = serializers.CharField()
+    label = serializers.CharField()
+    sample_pct = serializers.FloatField(help_text="Share of respondents, unweighted.")
+    weighted_pct = serializers.FloatField()
+    target_pct = serializers.FloatField(help_text="UK population share the weighting aims for.")
+    n = serializers.IntegerField()
+
+
+class SampleBalanceSerializer(serializers.Serializer):
+    wave = serializers.CharField(allow_null=True)
+    rows = SampleBalanceRowSerializer(many=True)
+    n = serializers.IntegerField()

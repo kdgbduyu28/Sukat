@@ -54,6 +54,8 @@ The brands are invented and no respondent is a real person.
   windows share respondents.
 - **Rival on the brand chart:** put another brand's NPS line next to this one.
 - **Quick jump:** Ctrl/⌘ K (or /) goes to any page, brand or saved view.
+- **Market:** who drives what and the fuel mix, month by month, as stacked
+  shares with each month's significant moves (the EV rise is plain to see).
 - **Comments (verbatims):** a quarter of respondents say why they scored
   their brand. Answers are coded into themes, counted with the NPS of the
   people who wrote them, and searchable with **Postgres full-text search**
@@ -67,8 +69,9 @@ The brands are invented and no respondent is a real person.
 - **Use the API:** a page with your token and copy-paste `curl` examples.
 - **Notes on months:** pin "price rise announced" to a month and it shows as
   a numbered line on that brand's trend charts (or on every brand's).
-- **Data dictionary:** every question and code, and each month's sample
-  size, effective base and weighting efficiency.
+- **Data dictionary:** every question and code, each month's sample size,
+  effective base and weighting efficiency, and the sample against UK targets
+  before and after weighting.
 - **Print / PDF brand reports** and a public **How it works** page.
 - **Monthly data import:** upload a new survey month as CSV in the Django
   admin. The whole file is validated first, then bulk-loaded with `COPY`,

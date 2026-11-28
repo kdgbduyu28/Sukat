@@ -548,3 +548,11 @@ def test_verbatims_endpoint(client):
     assert all(item["nps"] <= 6 for item in body["items"])
     assert client.get("/api/verbatims/?theme=weather").status_code == 400
     assert client.get("/api/verbatims/?limit=500").status_code == 400
+
+
+def test_share_trend_and_sample_endpoints(client):
+    body = client.get("/api/metrics/share-trend/?by=current_brand&weighted=true").json()
+    assert body["data"] and body["meta"]["weighted"] is True
+    assert client.get("/api/metrics/share-trend/").status_code == 400  # by is required
+    assert client.get("/api/waves/sample/").json()["wave"] == "2026-11"
+    assert client.get("/api/waves/sample/?wave=2019-01").status_code == 404

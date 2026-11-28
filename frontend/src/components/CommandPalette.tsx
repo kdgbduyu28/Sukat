@@ -11,6 +11,7 @@ interface Item {
 const PAGES: Item[] = [
   { label: "Dashboard", hint: "Page", to: "/" },
   { label: "Insights", hint: "Page", to: "/insights" },
+  { label: "Market: who drives what, fuel mix", hint: "Page", to: "/market" },
   { label: "Brands", hint: "Page", to: "/brands" },
   { label: "Compare two groups", hint: "Page", to: "/compare" },
   { label: "Crosstab", hint: "Page", to: "/crosstab" },

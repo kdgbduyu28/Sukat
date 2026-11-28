@@ -11,6 +11,7 @@ import { CrosstabPage } from "./components/CrosstabPage";
 import { DataPage } from "./components/DataPage";
 import { DevelopersPage } from "./components/DevelopersPage";
 import { InsightsPage } from "./components/InsightsPage";
+import { MarketPage } from "./components/MarketPage";
 import { VerbatimsPage } from "./components/VerbatimsPage";
 import { Dashboard } from "./components/Dashboard";
 import { Login } from "./components/Login";
@@ -35,6 +36,7 @@ function Pages() {
   if (path === "/compare") return <ComparePage meta={meta.data} />;
   if (path === "/crosstab") return <CrosstabPage meta={meta.data} />;
   if (path === "/comments") return <VerbatimsPage meta={meta.data} />;
+  if (path === "/market") return <MarketPage meta={meta.data} />;
   if (path === "/insights") return <InsightsPage meta={meta.data} />;
   if (path === "/switching") return <SwitchingPage meta={meta.data} />;
   if (path === "/developers") return <DevelopersPage />;

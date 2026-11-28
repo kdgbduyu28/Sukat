@@ -27,3 +27,17 @@ export function noteLines(notes: Annotation[] | undefined, waves: string[], them
     />
   ));
 }
+
+/** The key to the numbered note lines, for charts without a Notes panel beside them. */
+export function NoteKey({ notes }: { notes: Annotation[] }) {
+  if (!notes.length) return null;
+  return (
+    <ol className="muted mt-1 flex flex-wrap gap-x-4 text-xs">
+      {notes.map((note, i) => (
+        <li key={note.id}>
+          <span className="font-semibold">{i + 1}</span> {note.wave}: {note.text}
+        </li>
+      ))}
+    </ol>
+  );
+}

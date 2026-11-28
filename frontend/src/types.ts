@@ -323,3 +323,26 @@ export interface Verbatims {
   matching: number;
   meta: EnvelopeMeta;
 }
+
+export interface ShareRow extends Change {
+  wave: string;
+  value: string; // brand slug or fuel type
+  share_pct: number;
+  n: number;
+}
+
+export interface SampleBalanceRow {
+  dimension: "age_band" | "gender" | "region";
+  value: string;
+  label: string;
+  sample_pct: number;
+  weighted_pct: number;
+  target_pct: number;
+  n: number;
+}
+
+export interface SampleBalance {
+  wave: string | null;
+  rows: SampleBalanceRow[];
+  n: number;
+}

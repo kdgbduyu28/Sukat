@@ -430,3 +430,31 @@ def test_insights_are_all_significant_findings():
     segments = [i for i in result["items"] if i["kind"] == "segment"]
     assert len({i["brand"] for i in segments}) == len(segments)  # one per brand
     assert all(i["size"] > 0 for i in result["items"])
+
+
+def test_fuel_mix_over_time_shows_the_ev_rise():
+    from survey.metrics import share_trend
+
+    result = share_trend(MetricFilters(), "fuel_type")
+    assert result.n == SESSION_RESPONDENTS
+    by_wave: dict[str, float] = {}
+    for row in result.data:
+        by_wave[row["wave"]] = by_wave.get(row["wave"], 0) + row["share_pct"]
+    assert all(abs(total - 100) < 0.5 for total in by_wave.values())
+    ev = [row for row in result.data if row["value"] == "electric"]
+    first = sum(r["share_pct"] for r in ev[:6]) / 6
+    last = sum(r["share_pct"] for r in ev[-6:]) / 6
+    assert last > first + 8  # the seed's 5% → 25%
+    with pytest.raises(ValueError):
+        share_trend(MetricFilters(), "region")
+
+
+def test_weighting_moves_the_sample_to_the_targets():
+    from survey.metrics import sample_balance
+
+    balance = sample_balance()
+    assert balance["wave"] == "2026-11"
+    ages = [r for r in balance["rows"] if r["dimension"] == "age_band"]
+    raw_gap = sum(abs(r["sample_pct"] - r["target_pct"]) for r in ages)
+    weighted_gap = sum(abs(r["weighted_pct"] - r["target_pct"]) for r in ages)
+    assert weighted_gap < raw_gap / 2

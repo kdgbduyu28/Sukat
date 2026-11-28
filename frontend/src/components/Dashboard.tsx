@@ -1,12 +1,13 @@
 import { useChartTheme } from "../chartTheme";
 import { buildQuery } from "../filters";
-import { useApi, useDebounced, useLabels, useUrlFilters } from "../hooks";
+import { useApi, useDebounced, useLabels, useMarketNotes, useUrlFilters } from "../hooks";
 import { navigate, useLocation, useSetParams } from "../router";
 import type { BreakdownRow, Envelope, FunnelRow, Meta, NpsTrendRow } from "../types";
 import { BreakdownChart } from "./BreakdownChart";
 import { FilterBar } from "./FilterBar";
 import { FunnelChart } from "./FunnelChart";
 import { MoversPanel } from "./MoversPanel";
+import { NoteKey } from "./noteLines";
 import { NpsTrendChart } from "./NpsTrendChart";
 import { Panel } from "./Panel";
 import { RespondentsTable } from "./RespondentsTable";
@@ -41,6 +42,7 @@ export function Dashboard({ meta }: { meta: Meta }) {
   const trendBrands = slots.filter((s): s is string => Boolean(s));
   const setSlots = (next: (string | null)[]) => setParams({ trend: next.map((s) => s ?? "").join(",") || "," });
   const colors = Object.fromEntries(slots.map((brand, i) => [brand ?? `empty-${i}`, theme.series[i]]));
+  const marketNotes = useMarketNotes();
   const trend = useApi<Envelope<NpsTrendRow>>(
     trendBrands.length
       ? `/api/metrics/nps-trend/?${buildQuery(debounced, { source, brands: trendBrands.join(",") })}`
@@ -131,7 +133,12 @@ export function Dashboard({ meta }: { meta: Meta }) {
           ) : trend.data && trend.data.data.length === 0 ? (
             <p className="muted text-sm">Nobody who drives these brands matches the filters.</p>
           ) : (
-            trend.data && <NpsTrendChart rows={trend.data.data} brands={trendBrands} colors={colors} brandName={brandName} />
+            trend.data && (
+              <>
+                <NpsTrendChart rows={trend.data.data} brands={trendBrands} colors={colors} brandName={brandName} notes={marketNotes} />
+                <NoteKey notes={marketNotes} />
+              </>
+            )
           )}
         </Panel>
 

@@ -40,6 +40,10 @@ from ..alerts import check_latest_for
 from ..models import Annotation, Brand, Notification, SavedView, Wave, WatchedBrand
 from .caching import cached_response
 from .serializers import (
+    SampleBalanceParams,
+    SampleBalanceSerializer,
+    ShareTrendParams,
+    ShareTrendRowSerializer,
     VerbatimParams,
     VerbatimsSerializer,
     InsightsSerializer,
@@ -657,3 +661,31 @@ class VerbatimsView(APIView):
             return {**result, "meta": _plain_meta(result["total"], "raw", query_ms, False)}
 
         return cached_response(request, compute)
+
+
+@extend_schema(
+    parameters=[ShareTrendParams], responses=_envelope("ShareTrend", ShareTrendRowSerializer)
+)
+class ShareTrendView(MetricView):
+    """Each month's share of respondents by brand driven or by fuel type."""
+
+    params_class = ShareTrendParams
+
+    def compute(self, params, filters, source):
+        return metrics.share_trend(filters, params["by"])
+
+
+@extend_schema(parameters=[SampleBalanceParams], responses=SampleBalanceSerializer)
+class SampleBalanceView(APIView):
+    """One month's sample against UK targets, before and after weighting."""
+
+    def get(self, request):
+        params = SampleBalanceParams(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        month = params.validated_data.get("wave")
+        wave = None
+        if month:
+            wave = Wave.objects.filter(month=month).first()
+            if wave is None:
+                raise NotFound(f"{month:%Y-%m} isn't a loaded survey month.")
+        return cached_response(request, lambda: metrics.sample_balance(wave))

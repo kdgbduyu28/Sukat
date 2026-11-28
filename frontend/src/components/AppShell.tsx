@@ -10,6 +10,7 @@ import { SaveViewButton } from "./SaveViewButton";
 const NAV = [
   { to: "/", label: "Dashboard", match: (path: string) => path === "/" },
   { to: "/insights", label: "Insights", match: (path: string) => path === "/insights" },
+  { to: "/market", label: "Market", match: (path: string) => path === "/market" },
   { to: "/brands", label: "Brands", match: (path: string) => path.startsWith("/brands") },
   { to: "/compare", label: "Compare", match: (path: string) => path === "/compare" },
   { to: "/crosstab", label: "Crosstab", match: (path: string) => path === "/crosstab" },
