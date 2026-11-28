@@ -1,9 +1,9 @@
 """What the backend looks like right now: data, tables, summaries, imports, cache.
 
-Row counts come from Postgres' own statistics (pg_class.reltuples, kept up
-to date by ANALYZE after every load), not COUNT(*): counting ten million
-ratings would take seconds, the estimate takes microseconds and is exact
-right after a load.
+Row counts come from Postgres' own statistics (pg_class.reltuples, which
+ANALYZE refreshes after every load), not COUNT(*): counting ten million
+ratings takes seconds, the estimate takes microseconds and is within a
+fraction of a percent (ANALYZE samples the table).
 """
 
 from __future__ import annotations

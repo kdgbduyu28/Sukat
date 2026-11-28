@@ -705,7 +705,7 @@ class SampleSizeSerializer(serializers.Serializer):
 class SystemTableSerializer(serializers.Serializer):
     table = serializers.CharField()
     label = serializers.CharField()
-    rows = serializers.IntegerField(help_text="Postgres' estimate (exact after ANALYZE).")
+    rows = serializers.IntegerField(help_text="Postgres' estimate from ANALYZE's sample.")
     size_bytes = serializers.IntegerField(help_text="Including indexes.")
 
 

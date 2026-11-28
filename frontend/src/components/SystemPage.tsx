@@ -77,8 +77,8 @@ export function SystemPage() {
               ))}
             </div>
             <p className="muted mt-3 text-xs">
-              Row counts are Postgres' own statistics, refreshed by ANALYZE after every load, so this page never has to
-              count ten million rows. Cache counts are for this server process since it started.
+              Row counts are Postgres' own estimates, refreshed by ANALYZE after every load: within a fraction of a
+              percent, without counting ten million rows. Cache counts are for this server process since it started.
             </p>
           </Panel>
 
