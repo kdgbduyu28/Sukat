@@ -123,6 +123,7 @@ export interface BrandPage {
   funnel_trend: Envelope<FunnelTrendRow>;
   nps_trend: Envelope<NpsTrendRow>;
   profile: Envelope<ProfileRow>;
+  owners: Envelope<OwnerRow>;
   rank: { nps: number | null; consideration: number | null; of: number };
 }
 
@@ -162,4 +163,52 @@ export interface Me {
   username: string;
   visitor: boolean;
   expires_at: string | null;
+}
+
+export interface OwnerRow {
+  group: "drivers" | "market";
+  n: number;
+  nps: number | null;
+  promoters_pct: number;
+  passives_pct: number;
+  detractors_pct: number;
+  satisfaction: number | null;
+  in_market_pct: number;
+  low_base: boolean;
+}
+
+export type Significance = "higher" | "lower" | null;
+
+export interface CrosstabCell {
+  row: string;
+  col: string;
+  value: number | null;
+  n: number;
+  low_base: boolean;
+  sig: Significance;
+}
+
+export interface CrosstabMargin {
+  value: string;
+  total: number | null;
+  n: number;
+  low_base: boolean;
+  sig: Significance;
+}
+
+export interface Crosstab {
+  rows: Option[];
+  cols: Option[];
+  cells: CrosstabCell[];
+  row_totals: CrosstabMargin[];
+  col_totals: CrosstabMargin[];
+  total: { value: number | null; n: number };
+  meta: EnvelopeMeta;
+}
+
+export interface Movers {
+  latest: string | null;
+  previous: string | null;
+  data: CompareRow[]; // a = latest month, b = previous month
+  meta: EnvelopeMeta;
 }

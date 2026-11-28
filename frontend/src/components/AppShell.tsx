@@ -9,6 +9,7 @@ const NAV = [
   { to: "/", label: "Dashboard", match: (path: string) => path === "/" },
   { to: "/brands", label: "Brands", match: (path: string) => path.startsWith("/brands") },
   { to: "/compare", label: "Compare", match: (path: string) => path === "/compare" },
+  { to: "/crosstab", label: "Crosstab", match: (path: string) => path === "/crosstab" },
   { to: "/saved", label: "Saved", match: (path: string) => path === "/saved" },
 ];
 const CARRIED = ["wave_from", "wave_to", "weighted", "age_band", "gender", "region", "fuel_type", "current_brand"];

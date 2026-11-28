@@ -17,7 +17,14 @@ The brands are invented and no respondent is a real person.
   and breakdowns by age, gender, region and fuel type. Filter by survey month,
   profile and the brand people drive.
 - **Brand pages:** a brand's funnel and NPS over time, who drives it compared
-  with the whole market, and a list of what changed.
+  with the whole market, how its owners feel (NPS split, satisfaction, how
+  many are about to buy again), and a list of what changed.
+- **Crosstabs:** any metric with one profile question down the side and another
+  across (say, consideration of a brand by age and region), each cell shaded
+  and tested against the rest of the table, like the banner tables research
+  teams live in.
+- **Movers:** brands whose consideration or NPS changed significantly since
+  the previous month, at the top of the dashboard.
 - **Compare two groups:** for example under-35s against over-55s, or EV
   against petrol drivers. Every brand's consideration and NPS appear side by
   side.

@@ -378,3 +378,37 @@ def test_weighted_compare(client):
         "/api/compare/", {"a": "age_band=18-24", "b": "age_band=65%2B", "weighted": "true"}
     ).json()
     assert body["meta"]["a"]["weighted"] is True
+
+
+def test_crosstab_endpoint(client):
+    response = client.get(
+        "/api/crosstab/?rows=age_band&cols=gender&metric=consideration&brand=brisa"
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["cells"]) == 6 * 3
+    assert body["meta"]["n"] == body["total"]["n"]
+
+
+@pytest.mark.parametrize(
+    ("query", "field"),
+    [
+        ("rows=region&cols=region&metric=nps", "cols"),
+        ("rows=region&cols=gender&metric=aware", "brand"),
+        ("rows=wave&cols=gender&metric=nps", "rows"),
+    ],
+)
+def test_crosstab_bad_params(client, query, field):
+    response = client.get(f"/api/crosstab/?{query}")
+    assert response.status_code == 400
+    assert field in response.json()
+
+
+def test_movers_endpoint(client):
+    body = client.get("/api/movers/").json()
+    assert body["latest"] == "2026-11" and len(body["data"]) == 20
+
+
+def test_brand_page_has_owners(client):
+    owners = client.get("/api/brands/arden/").json()["owners"]["data"]
+    assert [row["group"] for row in owners] == ["drivers", "market"]

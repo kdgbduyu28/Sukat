@@ -4,7 +4,12 @@ import { useMe, useSavedViews } from "../hooks";
 import { linkProps } from "../router";
 import type { SavedView } from "../types";
 
-const PAGE_NAMES: Record<string, string> = { "/": "Dashboard", "/brands": "Brands", "/compare": "Compare" };
+const PAGE_NAMES: Record<string, string> = {
+  "/": "Dashboard",
+  "/brands": "Brands",
+  "/compare": "Compare",
+  "/crosstab": "Crosstab",
+};
 
 function pageName(path: string): string {
   return PAGE_NAMES[path] ?? (path.startsWith("/brands/") ? `Brand: ${path.slice(8)}` : path);

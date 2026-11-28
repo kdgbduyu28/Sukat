@@ -10,11 +10,14 @@ from survey.metrics import (
     brand_nps,
     breakdown,
     compare,
+    crosstab,
     driver_profile,
     funnel,
     funnel_trend,
+    movers,
     nps_score,
     nps_trend,
+    owner_stats,
     resolve_source,
 )
 from survey.tests.conftest import SESSION_RESPONDENTS
@@ -286,3 +289,66 @@ def test_weighting_keeps_real_base_but_shrinks_effective_base():
     for p, w in zip(plain.data, weighted.data, strict=True):
         assert p["n"] == w["n"]
         assert w["base"] <= p["base"] + 1e-6
+
+
+# --- owners, crosstab, movers ------------------------------------------------
+
+
+@pytest.mark.parametrize("f", RESPONDENT_FILTERS)
+def test_owner_stats_raw_equals_summary(f):
+    assert (
+        owner_stats(f, "arden", source="raw").data
+        == owner_stats(f, "arden", source="summary").data
+    )
+
+
+def test_owner_stats_shape():
+    drivers, market = owner_stats(MetricFilters(), "arden").data
+    assert (drivers["group"], market["group"]) == ("drivers", "market")
+    assert market["n"] == SESSION_RESPONDENTS
+    total = drivers["promoters_pct"] + drivers["passives_pct"] + drivers["detractors_pct"]
+    assert total == pytest.approx(100, abs=0.2)
+    assert 1 <= drivers["satisfaction"] <= 5
+
+
+def test_owner_stats_other_brand_filter_is_nobody():
+    drivers, _ = owner_stats(MetricFilters(current_brands=("velora",)), "arden").data
+    assert drivers["n"] == 0 and drivers["nps"] is None
+
+
+@pytest.mark.parametrize("f", SHARED_FILTERS)
+def test_crosstab_raw_equals_summary(f):
+    kwargs = {"rows": "age_band", "cols": "fuel_type", "metric": "consideration", "brand": "velora"}
+    raw, summary = crosstab(f, source="raw", **kwargs), crosstab(f, source="summary", **kwargs)
+    raw.pop("source")
+    summary.pop("source")
+    assert raw == summary
+
+
+def test_crosstab_totals_add_up():
+    table = crosstab(MetricFilters(), "gender", "region", "nps")
+    assert len(table["cells"]) == 3 * 12
+    assert table["total"]["n"] == SESSION_RESPONDENTS
+    assert sum(row["n"] for row in table["row_totals"]) == SESSION_RESPONDENTS
+    assert sum(col["n"] for col in table["col_totals"]) == SESSION_RESPONDENTS
+    assert all(cell["sig"] in (None, "higher", "lower") for cell in table["cells"])
+
+
+def test_crosstab_rejects_same_dimension_and_missing_brand():
+    with pytest.raises(ValueError):
+        crosstab(MetricFilters(), "region", "region", "nps")
+    with pytest.raises(ValueError):
+        crosstab(MetricFilters(), "region", "gender", "consideration")
+
+
+def test_movers_compares_the_last_two_months():
+    result = movers(MetricFilters())
+    assert (result["latest"], result["previous"]) == ("2026-11", "2026-10")
+    assert len(result["data"]) == 20
+    flagged = [r["consider_significant"] or r["nps_significant"] for r in result["data"]]
+    assert flagged == sorted(flagged, reverse=True)  # real changes first
+
+
+def test_movers_respects_wave_to():
+    result = movers(MetricFilters(wave_to=date(2025, 12, 1)))
+    assert (result["latest"], result["previous"]) == ("2025-12", "2025-11")

@@ -133,6 +133,10 @@ class RespondentSummary(ProfileFields):
     weight_sq_sum = models.FloatField(db_default=0)
     weighted_promoters = models.FloatField(db_default=0)
     weighted_detractors = models.FloatField(db_default=0)
+    weighted_satisfaction = models.FloatField(db_default=0, help_text="Σ weight × satisfaction.")
+    # "In the market": expects to buy their next car within six months.
+    in_market = models.IntegerField(db_default=0)
+    weighted_in_market = models.FloatField(db_default=0)
 
     def __str__(self):
         return f"{self.wave_id}/{self.current_brand_id}: {self.respondents} respondents"

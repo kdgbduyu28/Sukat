@@ -24,7 +24,8 @@ _DIMENSIONS = "wave_id, age_band, gender, region, fuel_type"
 RESPONDENT_SUMMARY_SQL = f"""
 INSERT INTO survey_respondentsummary
     ({_DIMENSIONS}, current_brand_id, respondents, promoters, detractors, satisfaction_sum,
-     weight_sum, weight_sq_sum, weighted_promoters, weighted_detractors)
+     weight_sum, weight_sq_sum, weighted_promoters, weighted_detractors,
+     weighted_satisfaction, in_market, weighted_in_market)
 SELECT {_DIMENSIONS}, current_brand_id,
        COUNT(*),
        COUNT(*) FILTER (WHERE nps >= 9),   -- promoters score 9-10
@@ -33,7 +34,10 @@ SELECT {_DIMENSIONS}, current_brand_id,
        SUM(weight),                         -- the same counts, each person counted as their weight
        SUM(weight * weight),                -- for the effective base size
        COALESCE(SUM(weight) FILTER (WHERE nps >= 9), 0),
-       COALESCE(SUM(weight) FILTER (WHERE nps <= 6), 0)
+       COALESCE(SUM(weight) FILTER (WHERE nps <= 6), 0),
+       SUM(weight * satisfaction),
+       COUNT(*) FILTER (WHERE intent = '0-6m'),  -- in the market: buying within 6 months
+       COALESCE(SUM(weight) FILTER (WHERE intent = '0-6m'), 0)
 FROM survey_respondent
 GROUP BY {_DIMENSIONS}, current_brand_id
 """

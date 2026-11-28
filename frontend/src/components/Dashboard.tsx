@@ -6,6 +6,7 @@ import type { BreakdownRow, Envelope, FunnelRow, Meta, NpsTrendRow } from "../ty
 import { BreakdownChart } from "./BreakdownChart";
 import { FilterBar } from "./FilterBar";
 import { FunnelChart } from "./FunnelChart";
+import { MoversPanel } from "./MoversPanel";
 import { NpsTrendChart } from "./NpsTrendChart";
 import { Panel } from "./Panel";
 import { RespondentsTable } from "./RespondentsTable";
@@ -70,6 +71,7 @@ export function Dashboard({ meta }: { meta: Meta }) {
         forceRaw={forceRaw}
         onForceRaw={(on) => setParams({ source: on ? "raw" : undefined })}
       />
+      <MoversPanel query={buildQuery(debounced)} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel

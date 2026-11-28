@@ -43,6 +43,9 @@ from .serializers import (
     BreakdownParams,
     BreakdownRowSerializer,
     CompareSerializer,
+    CrosstabParams,
+    CrosstabSerializer,
+    MoversSerializer,
     EnvelopeMetaSerializer,
     FunnelRowSerializer,
     MetaSerializer,
@@ -295,6 +298,7 @@ class BrandPageView(APIView):
             "funnel_trend": lambda: metrics.funnel_trend(filters, slug, source=source),
             "nps_trend": lambda: metrics.nps_trend(filters, brands=(slug,), source=source),
             "profile": lambda: metrics.driver_profile(filters, slug, source=source),
+            "owners": lambda: metrics.owner_stats(filters, slug, source=source),
         }
         body = {"brand": {"slug": brand.slug, "name": brand.name}}
         for name, fn in sections.items():
@@ -348,6 +352,50 @@ class CompareView(APIView):
                     "b": _meta(result["b"], query_ms, weighted),
                 },
             }
+
+        return cached_response(request, compute)
+
+
+def _plain_meta(n: int, source: str, query_ms: float, weighted: bool) -> dict:
+    return {
+        "n": n, "low_base": metrics.is_low_base(n), "source": source, "weighted": weighted,
+        "cached": False, "query_ms": round(query_ms, 1),
+    }
+
+
+@extend_schema(parameters=[CrosstabParams], responses=CrosstabSerializer)
+class CrosstabView(APIView):
+    """One metric with one profile question down the side and another across."""
+
+    def get(self, request):
+        params = CrosstabParams(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        filters, v = params.to_filters(), params.validated_data
+
+        def compute():
+            table, query_ms = _timed(
+                lambda: metrics.crosstab(
+                    filters, v["rows"], v["cols"], v["metric"], v.get("brand"), v["source"]
+                )
+            )
+            source = table.pop("source")
+            table["meta"] = _plain_meta(table["total"]["n"], source, query_ms, filters.weighted)
+            return table
+
+        return cached_response(request, compute)
+
+
+@extend_schema(parameters=[MetricFilterSerializer], responses=MoversSerializer)
+class MoversView(APIView):
+    """Each brand's latest month against the month before, biggest real changes first."""
+
+    def get(self, request):
+        filters, source = _filters(request.query_params)
+
+        def compute():
+            result, query_ms = _timed(lambda: metrics.movers(filters, source))
+            meta = _plain_meta(result.pop("n"), result.pop("source"), query_ms, filters.weighted)
+            return {**result, "meta": meta}
 
         return cached_response(request, compute)
 

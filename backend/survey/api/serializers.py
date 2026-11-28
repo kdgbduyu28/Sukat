@@ -132,6 +132,29 @@ class BreakdownParams(MetricFilterSerializer):
         return attrs
 
 
+class CrosstabParams(MetricFilterSerializer):
+    rows = serializers.ChoiceField(list(DIMENSION_CHOICES), help_text="Question down the side.")
+    cols = serializers.ChoiceField(list(DIMENSION_CHOICES), help_text="Question across the top.")
+    metric = serializers.ChoiceField(["aware", "consideration", "preference", "nps"])
+    brand = serializers.SlugField(
+        required=False,
+        help_text="Required except for nps, where it limits to people who drive it.",
+    )
+
+    def validate_brand(self, value):
+        if value not in brand_slugs():
+            raise serializers.ValidationError(f"Unknown brand: {value}.")
+        return value
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if attrs.get("rows") == attrs.get("cols"):
+            raise serializers.ValidationError({"cols": "Pick a different question from rows."})
+        if attrs.get("metric") != "nps" and not attrs.get("brand"):
+            raise serializers.ValidationError({"brand": "Required for this metric."})
+        return attrs
+
+
 class RespondentSerializer(serializers.ModelSerializer):
     wave = serializers.CharField(source="wave.label")
     current_brand = serializers.SlugRelatedField(slug_field="slug", read_only=True)
@@ -228,11 +251,24 @@ class RankSerializer(serializers.Serializer):
     of = serializers.IntegerField()
 
 
+class OwnerRowSerializer(serializers.Serializer):
+    group = serializers.ChoiceField(["drivers", "market"])
+    n = serializers.IntegerField()
+    nps = serializers.FloatField(allow_null=True)
+    promoters_pct = serializers.FloatField()
+    passives_pct = serializers.FloatField()
+    detractors_pct = serializers.FloatField()
+    satisfaction = serializers.FloatField(allow_null=True, help_text="Mean, 1–5.")
+    in_market_pct = serializers.FloatField(help_text="Buying their next car within 6 months.")
+    low_base = serializers.BooleanField()
+
+
 class BrandPageSerializer(serializers.Serializer):
     brand = BrandRefSerializer()
     funnel_trend = _section("FunnelTrendSection", FunnelTrendRowSerializer)()
     nps_trend = _section("NpsTrendSection", NpsTrendRowSerializer)()
     profile = _section("ProfileSection", ProfileRowSerializer)()
+    owners = _section("OwnersSection", OwnerRowSerializer)()
     rank = RankSerializer()
 
 
@@ -299,7 +335,7 @@ class MeSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField(allow_null=True)
 
 
-SAVED_VIEW_PAGES = ("/", "/brands", "/compare")
+SAVED_VIEW_PAGES = ("/", "/brands", "/compare", "/crosstab")
 
 
 class SavedViewSerializer(serializers.ModelSerializer):
@@ -341,3 +377,47 @@ class SavedViewSerializer(serializers.ModelSerializer):
                     f"You can keep up to {SavedView.MAX_PER_USER} saved views."
                 )
         return attrs
+
+
+# --- crosstab and movers ------------------------------------------------------
+
+
+class CrosstabCellSerializer(serializers.Serializer):
+    row = serializers.CharField()
+    col = serializers.CharField()
+    value = serializers.FloatField(allow_null=True)
+    n = serializers.IntegerField()
+    low_base = serializers.BooleanField()
+    sig = serializers.ChoiceField(
+        ["higher", "lower"], allow_null=True, help_text="Against the rest of the table, at 95%."
+    )
+
+
+class CrosstabMarginSerializer(serializers.Serializer):
+    value = serializers.CharField()
+    total = serializers.FloatField(allow_null=True)
+    n = serializers.IntegerField()
+    low_base = serializers.BooleanField()
+    sig = serializers.ChoiceField(["higher", "lower"], allow_null=True)
+
+
+class CrosstabTotalSerializer(serializers.Serializer):
+    value = serializers.FloatField(allow_null=True)
+    n = serializers.IntegerField()
+
+
+class CrosstabSerializer(serializers.Serializer):
+    rows = OptionSerializer(many=True)
+    cols = OptionSerializer(many=True)
+    cells = CrosstabCellSerializer(many=True)
+    row_totals = CrosstabMarginSerializer(many=True)
+    col_totals = CrosstabMarginSerializer(many=True)
+    total = CrosstabTotalSerializer()
+    meta = EnvelopeMetaSerializer()
+
+
+class MoversSerializer(serializers.Serializer):
+    latest = serializers.CharField(allow_null=True)
+    previous = serializers.CharField(allow_null=True)
+    data = CompareRowSerializer(many=True, help_text="a = latest month, b = previous month.")
+    meta = EnvelopeMetaSerializer()

@@ -35,7 +35,7 @@ from typing import Literal
 from django.db.models import Count, F, Q, QuerySet, Sum
 
 from .choices import AgeBand, FuelType, Gender, Region
-from .models import Brand, BrandRating, RatingSummary, Respondent, RespondentSummary
+from .models import Brand, BrandRating, RatingSummary, Respondent, RespondentSummary, Wave
 from .stats import LOW_BASE_THRESHOLD, is_significant, nps_z, proportion_z
 from .weighting import effective_base
 
@@ -589,6 +589,219 @@ def compare(a: MetricFilters, b: MetricFilters, source: RequestedSource = "auto"
         )
     data.sort(key=lambda row: (-abs(row["consider_diff"]), row["brand"]))
     return {"data": data, "a": funnel_a, "b": funnel_b}
+
+
+def owner_stats(f: MetricFilters, brand: str, source: RequestedSource = "auto") -> Result:
+    """How a brand's drivers feel about it, next to the whole market.
+
+    Two rows, "drivers" and "market": the NPS split (promoters, passives,
+    detractors), mean satisfaction (1-5) and the share "in the market",
+    expecting to buy their next car within six months, which is when owners
+    can be won or lost.
+    """
+    resolved = resolve_source(source, f, uses_ratings=False)
+    nobody = bool(f.current_brands and brand not in f.current_brands)
+    groups = {"drivers": dataclasses.replace(f, current_brands=(brand,)), "market": f}
+    data = []
+    for group, filters in groups.items():
+        row = {} if group == "drivers" and nobody else _owner_row(filters, resolved)
+        data.append({"group": group, **row} if row else {"group": group, **_EMPTY_OWNERS})
+    return Result(data=data, n=data[0]["n"], source=resolved)
+
+
+_EMPTY_OWNERS = {
+    "n": 0, "nps": None, "promoters_pct": 0.0, "passives_pct": 0.0, "detractors_pct": 0.0,
+    "satisfaction": None, "in_market_pct": 0.0, "low_base": True,
+}
+
+
+def _owner_row(f: MetricFilters, source: Source) -> dict:
+    totals = _respondent_totals(source, f.weighted)
+    if source == "raw":
+        totals |= {
+            "satisfaction_sum": Sum("satisfaction"),
+            "in_market": Count("id", filter=Q(intent="0-6m")),
+        }
+        if f.weighted:
+            totals |= {
+                "w_satisfaction": Sum(F("weight") * F("satisfaction")),
+                "w_in_market": Sum("weight", filter=Q(intent="0-6m")),
+            }
+    else:
+        totals |= {"satisfaction_sum": Sum("satisfaction_sum"), "in_market": Sum("in_market")}
+        if f.weighted:
+            totals |= {
+                "w_satisfaction": Sum("weighted_satisfaction"),
+                "w_in_market": Sum("weighted_in_market"),
+            }
+    row = _respondents(f, source).aggregate(**totals)
+    counts = _nps_counts(row, f.weighted)
+    if not counts.n:
+        return {}
+    if f.weighted:
+        size = row["w"] or 0.0
+        satisfaction, in_market = row["w_satisfaction"] or 0.0, row["w_in_market"] or 0.0
+    else:
+        size = counts.n
+        satisfaction, in_market = row["satisfaction_sum"] or 0, row["in_market"] or 0
+    promoters = _pct(counts.promoters, counts.base)
+    detractors = _pct(counts.detractors, counts.base)
+    return {
+        "n": counts.n,
+        "nps": counts.nps,
+        "promoters_pct": promoters,
+        "passives_pct": round(100 - promoters - detractors, 1),
+        "detractors_pct": detractors,
+        "satisfaction": round(satisfaction / size, 2) if size else None,
+        "in_market_pct": _pct(in_market, size),
+        "low_base": is_low_base(counts.n),
+    }
+
+
+CrosstabMetric = Literal["aware", "consideration", "preference", "nps"]
+_FUNNEL_FIELD = {"aware": "aware", "consideration": "considered", "preference": "preferred"}
+
+
+def _add(a: dict, b: dict, sign: int = 1) -> dict:
+    """Key-wise a + b (or a - b) of the raw sums. Raw sums add up; effective bases don't."""
+    return {k: (a.get(k) or 0) + sign * (b.get(k) or 0) for k in a.keys() | b.keys()}
+
+
+def crosstab(
+    f: MetricFilters,
+    rows: Dimension,
+    cols: Dimension,
+    metric: CrosstabMetric,
+    brand: str | None = None,
+    source: RequestedSource = "auto",
+) -> dict:
+    """A table of one metric with one profile question down and another across.
+
+    Market research calls these banner tables. Each cell is tested against
+    the rest of the table (everyone not in that cell): "higher" or "lower"
+    when the difference is significant at 95%.
+
+    One grouped query fetches every cell as raw sums. Row, column and grand
+    totals are those sums added up in Python; this is why the cells keep raw
+    sums until the end, because effective bases can't be added.
+    """
+    if rows not in DIMENSION_CHOICES or cols not in DIMENSION_CHOICES or rows == cols:
+        raise ValueError("rows and cols must be two different dimensions")
+    ratings = metric != "nps"
+    if ratings and not brand:
+        raise ValueError(f"{metric} needs a brand")
+
+    resolved = resolve_source(source, f, uses_ratings=ratings)
+    if ratings:
+        qs, prefix = _ratings(f, resolved)
+        qs = qs.filter(rated_brand__slug=brand)
+        totals = _rating_totals(resolved, f.weighted)
+    else:
+        prefix = ""
+        nobody = bool(brand and f.current_brands and brand not in f.current_brands)
+        if brand:
+            f = dataclasses.replace(f, current_brands=(brand,))
+        qs = _respondents(f, resolved)
+        if nobody:
+            qs = qs.none()
+        totals = _respondent_totals(resolved, f.weighted)
+
+    sums: dict[tuple[str, str], dict] = {}
+    grouped = qs.values(r=F(f"{prefix}{rows}"), c=F(f"{prefix}{cols}")).annotate(**totals)
+    for row in grouped:
+        key = (row.pop("r"), row.pop("c"))
+        sums[key] = row
+
+    def describe(raw: dict) -> tuple[float | None, int, tuple]:
+        """(value, real n, numbers for the z test) from raw sums."""
+        if not raw:
+            return None, 0, (0, 0, 0)
+        if ratings:
+            c = _funnel_counts(raw, f.weighted)
+            hits = getattr(c, _FUNNEL_FIELD[metric])
+            return (_pct(hits, c.base) if c.shown else None), c.shown, (hits, c.base)
+        c = _nps_counts(raw, f.weighted)
+        return c.nps, c.n, (c.promoters, c.detractors, c.base)
+
+    def test(cell: dict, rest: dict) -> str | None:
+        value, n, numbers = describe(cell)
+        rest_value, rest_n, rest_numbers = describe(rest)
+        if value is None or rest_value is None:
+            return None
+        z = proportion_z(*numbers, *rest_numbers) if ratings else nps_z(*numbers, *rest_numbers)
+        if not is_significant(z, n, rest_n):
+            return None
+        return "higher" if value > rest_value else "lower"
+
+    row_values = [c.value for c in DIMENSION_CHOICES[rows]]
+    col_values = [c.value for c in DIMENSION_CHOICES[cols]]
+    grand: dict = {}
+    for raw in sums.values():
+        grand = _add(grand, raw)
+
+    cells = []
+    for r in row_values:
+        for c in col_values:
+            raw = sums.get((r, c), {})
+            value, n, _ = describe(raw)
+            cells.append({
+                "row": r, "col": c, "value": value, "n": n, "low_base": is_low_base(n),
+                "sig": test(raw, _add(grand, raw, -1)) if raw else None,
+            })
+
+    def margin(axis: int, value: str) -> dict:
+        raw: dict = {}
+        for key, cell_sums in sums.items():
+            if key[axis] == value:
+                raw = _add(raw, cell_sums)
+        total_value, n, _ = describe(raw)
+        return {"value": value, "total": total_value, "n": n, "low_base": is_low_base(n),
+                "sig": test(raw, _add(grand, raw, -1)) if raw else None}
+
+    grand_value, grand_n, _ = describe(grand)
+    return {
+        "rows": [{"value": c.value, "label": c.label} for c in DIMENSION_CHOICES[rows]],
+        "cols": [{"value": c.value, "label": c.label} for c in DIMENSION_CHOICES[cols]],
+        "cells": cells,
+        "row_totals": [margin(0, r) for r in row_values],
+        "col_totals": [margin(1, c) for c in col_values],
+        "total": {"value": grand_value, "n": grand_n},
+        "source": resolved,
+    }
+
+
+def movers(f: MetricFilters, source: RequestedSource = "auto") -> dict:
+    """Every brand, latest survey month against the month before.
+
+    The latest month is the last one in the filtered range. It reuses
+    `compare`, with "this month" as group A and "last month" as group B, so
+    each change is tested exactly like a two-group comparison.
+    """
+    waves = Wave.objects.order_by("-month")
+    if f.wave_to:
+        waves = waves.filter(month__lte=f.wave_to)
+    latest_two = list(waves[:2])
+    if len(latest_two) < 2:
+        return {"latest": None, "previous": None, "data": [], "n": 0, "source": "summary"}
+    latest, previous = latest_two
+    now = dataclasses.replace(f, wave_from=latest.month, wave_to=latest.month)
+    before = dataclasses.replace(f, wave_from=previous.month, wave_to=previous.month)
+    result = compare(now, before, source)
+    data = sorted(
+        result["data"],
+        key=lambda row: (
+            -(row["consider_significant"] or row["nps_significant"]),
+            -abs(row["consider_diff"]),
+            row["brand"],
+        ),
+    )
+    return {
+        "latest": latest.label,
+        "previous": previous.label,
+        "data": data,
+        "n": result["a"].n,
+        "source": result["a"].source,
+    }
 
 
 def respondents_queryset(f: MetricFilters) -> QuerySet:

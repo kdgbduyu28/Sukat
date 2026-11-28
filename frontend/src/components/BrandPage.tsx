@@ -9,6 +9,7 @@ import { FilterBar } from "./FilterBar";
 import { FunnelTrendChart } from "./FunnelTrendChart";
 import { SignificantBadge } from "./LowBaseBadge";
 import { NpsTrendChart } from "./NpsTrendChart";
+import { OwnersPanel } from "./OwnersPanel";
 import { Panel } from "./Panel";
 import { ProfileChart } from "./ProfileChart";
 import { UnderTheHood } from "./UnderTheHood";
@@ -72,6 +73,7 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
           ["Funnel by month", data?.funnel_trend.meta],
           ["NPS by month", data?.nps_trend.meta],
           ["Drivers", data?.profile.meta],
+          ["Owners", data?.owners.meta],
         ]}
       />
 
@@ -144,7 +146,9 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
           {data && (data.profile.meta.n ? <ProfileChart rows={profile} label={(s) => label(by.metaKey, s)} brandName={name} /> : <Empty />)}
         </Panel>
 
-        <Panel title="What changed" subtitle="Month-on-month moves that are statistically significant (95%)" loading={page.isFetching}>
+        <OwnersPanel owners={data?.owners} name={name} loading={page.isFetching} />
+
+        <Panel className="lg:col-span-2" title="What changed" subtitle="Month-on-month moves that are statistically significant (95%)" loading={page.isFetching}>
           {changes.length === 0 ? (
             <p className="muted text-sm">
               {data ? "No significant month-on-month changes under these filters." : "Loading…"}
