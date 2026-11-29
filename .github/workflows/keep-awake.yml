@@ -4,7 +4,7 @@
 # scales to zero when nobody is using the dashboard.
 #
 # Set the repository variable SUKAT_API_URL (Settings → Secrets and variables
-# → Actions → Variables), e.g. https://sukat-api.onrender.com
+# → Actions → Variables), e.g. https://sukat-api-muad.onrender.com
 name: Keep API awake
 
 on:

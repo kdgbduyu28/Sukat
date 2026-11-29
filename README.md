@@ -4,7 +4,7 @@
 with a React + TypeScript dashboard.**
 
 **Live demo: https://sukat-insights.pages.dev** (one click, no sign-up) ·
-**API docs: https://sukat-api.onrender.com/api/docs/**
+**API docs: https://sukat-api-muad.onrender.com/api/docs/**
 
 Sukat (Filipino for "measure") turns a large table of survey responses into
 filterable dashboards: brand funnels, NPS trends, segment comparisons. It shows
@@ -165,7 +165,7 @@ make bench          # time each metric on raw vs summary tables
 2. **Render:** New → Blueprint → this repo ([render.yaml](render.yaml)).
    Paste the Neon string as `DATABASE_URL`.
 3. **Cloudflare Pages:**
-   `SUKAT_API_URL=https://sukat-api.onrender.com ./scripts/deploy-web.sh`
+   `SUKAT_API_URL=https://sukat-api-muad.onrender.com ./scripts/deploy-web.sh`
 4. **Keep-awake:** set the repository variable `SUKAT_API_URL`, and
    [keep-awake.yml](.github/workflows/keep-awake.yml) pings the API's health
    URL every 10 minutes. That URL never touches the database, so Neon still
