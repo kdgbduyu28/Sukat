@@ -5,6 +5,7 @@ services:
     name: sukat-api
     runtime: python
     plan: free
+    region: virginia # next to the Neon database (AWS us-east-1)
     rootDir: backend
     buildCommand: pip install uv && uv sync --frozen --no-dev && uv run --no-sync python manage.py collectstatic --noinput
     # The free plan has no pre-deploy step, so migrations run on start (a no-op when there are none).
