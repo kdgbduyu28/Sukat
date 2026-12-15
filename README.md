@@ -6,6 +6,11 @@ with a React + TypeScript dashboard.**
 **Live demo: https://sukat-insights.pages.dev** (one click, no sign-up) ·
 **API docs: https://sukat-api-muad.onrender.com/api/docs/**
 
+<p align="center">
+  <img src="docs/screenshot.png" alt="Sukat on a desktop browser" width="72%">
+  <img src="docs/screenshot-mobile.png" alt="Sukat on a phone" width="22%">
+</p>
+
 Sukat (Filipino for "measure") turns a large table of survey responses into
 filterable dashboards: brand funnels, NPS trends, segment comparisons. It shows
 which differences are real and which are noise. **All data is generated.**
