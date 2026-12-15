@@ -39,6 +39,11 @@ jobs:
       - run: uv sync --python 3.12
       - name: Lint
         run: uv run ruff check .
+      # Not blocking yet: mypy + django-stubs reports existing errors
+      # (78 at the time it was added). Make it blocking once they are fixed.
+      - name: Type check (mypy, non-blocking)
+        run: uv run mypy .
+        continue-on-error: true
       - name: Migrations are up to date
         run: uv run python manage.py makemigrations --check --dry-run
       - name: Tests
