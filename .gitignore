@@ -12,3 +12,9 @@ backend/staticfiles/
 
 # Planning notes stay local
 docs/superpowers/
+
+# Secrets and local settings
+.env.*
+.wrangler/
+.claude/settings.local.json
+!.env.example
