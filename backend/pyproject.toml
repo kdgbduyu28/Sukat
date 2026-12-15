@@ -5,7 +5,7 @@ description = "UK car-buyer survey insights: Django REST Framework API over Post
 requires-python = ">=3.12"
 dependencies = [
     "dj-database-url>=3.1.2",
-    "django>=5.2,<6",
+    "django>=5.2,<7",
     "django-cors-headers>=4.9.0",
     "djangorestframework>=3.16",
     "drf-spectacular[sidecar]>=0.28",
