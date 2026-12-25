@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useChartTheme } from "../chartTheme";
 import { buildQuery } from "../filters";
 import { useApi, useDebounced, useLabels, useMarketNotes, useUrlFilters } from "../hooks";
@@ -42,6 +43,7 @@ export function Dashboard({ meta }: { meta: Meta }) {
   const trendBrands = slots.filter((s): s is string => Boolean(s));
   const setSlots = (next: (string | null)[]) => setParams({ trend: next.map((s) => s ?? "").join(",") || "," });
   const colors = Object.fromEntries(slots.map((brand, i) => [brand ?? `empty-${i}`, theme.series[i]]));
+  const addBrand = useRef<HTMLSelectElement>(null);
   const marketNotes = useMarketNotes();
   const trend = useApi<Envelope<NpsTrendRow>>(
     trendBrands.length
@@ -59,6 +61,10 @@ export function Dashboard({ meta }: { meta: Meta }) {
     `/api/metrics/breakdown/?${buildQuery(debounced, { source, metric, by, brand: breakdownBrand || undefined })}`,
   );
   const dimension = DIMENSIONS.find((d) => d.value === by)!;
+  const breakdownTitle =
+    metric === "consideration"
+      ? `% of people shown ${brandName(breakdownBrand)} who would consider it, by ${dimension.label.toLowerCase()}`
+      : `NPS ${breakdownBrand ? `of ${brandName(breakdownBrand)} drivers ` : ""}by ${dimension.label.toLowerCase()}`;
   const toBrand = (slug: string) => navigate(`/brands/${slug}?${buildQuery(filters)}`);
 
   return (
@@ -89,17 +95,23 @@ export function Dashboard({ meta }: { meta: Meta }) {
                   <button
                     key={brand}
                     type="button"
-                    onClick={() => setSlots(slots.map((s, j) => (j === i ? null : s)))}
+                    onClick={() => {
+                      setSlots(slots.map((s, j) => (j === i ? null : s)));
+                      // This button is about to go; the menu that adds a brand back always follows it.
+                      requestAnimationFrame(() => addBrand.current?.focus());
+                    }}
                     className="chip chip-off flex items-center gap-1.5"
                     title="Remove from chart"
                   >
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: theme.series[i] }} />
-                    {brandName(brand)} ×
+                    {brandName(brand)} <span aria-hidden>×</span>
+                    <span className="sr-only">remove from chart</span>
                   </button>
                 ) : null,
               )}
               {trendBrands.length < theme.series.length && (
                 <select
+                  ref={addBrand}
                   className="select"
                   value=""
                   aria-label="Add a brand to the chart"
@@ -144,11 +156,7 @@ export function Dashboard({ meta }: { meta: Meta }) {
 
         <Panel
           title="Breakdown"
-          subtitle={
-            metric === "consideration"
-              ? `% of people shown ${brandName(breakdownBrand)} who would consider it, by ${dimension.label.toLowerCase()}`
-              : `NPS ${breakdownBrand ? `of ${brandName(breakdownBrand)} drivers ` : ""}by ${dimension.label.toLowerCase()}`
-          }
+          subtitle={breakdownTitle}
           meta={breakdown.data?.meta}
           loading={breakdown.isFetching}
           error={breakdown.error}
@@ -175,7 +183,7 @@ export function Dashboard({ meta }: { meta: Meta }) {
           }
         >
           {breakdown.data && (
-            <BreakdownChart rows={breakdown.data.data} label={(segment) => label(dimension.metaKey, segment)} unit={metric === "nps" ? "" : "%"} />
+            <BreakdownChart rows={breakdown.data.data} label={(segment) => label(dimension.metaKey, segment)} unit={metric === "nps" ? "" : "%"} what={breakdownTitle} />
           )}
         </Panel>
       </div>
@@ -190,14 +198,16 @@ export function Dashboard({ meta }: { meta: Meta }) {
           funnel.data && {
             columns: ["Brand", "Shown", "Aware %", "Consider %", "Prefer %"],
             rows: funnel.data.data.map((r) => [r.name, r.shown, r.aware_pct, r.considered_pct, r.preferred_pct]),
+            links: funnel.data.data.map((r) => `/brands/${r.brand}?${buildQuery(filters)}`),
           }
         }
       >
-        {funnel.data && funnel.data.data.length > 0 ? (
-          <FunnelChart rows={funnel.data.data} onBrand={toBrand} />
-        ) : (
-          <p className="muted text-sm">Nobody matches these filters.</p>
-        )}
+        {funnel.data &&
+          (funnel.data.data.length > 0 ? (
+            <FunnelChart rows={funnel.data.data} onBrand={toBrand} />
+          ) : (
+            <p className="muted text-sm">Nobody matches these filters.</p>
+          ))}
       </Panel>
 
       <RespondentsTable query={buildQuery(debounced)} label={label} />

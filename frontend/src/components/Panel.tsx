@@ -1,11 +1,15 @@
 import { useId, useState, type ReactNode } from "react";
 import { downloadCsv, slugify } from "../csv";
 import type { EnvelopeMeta } from "../types";
+import { linkProps } from "../router";
 import { LowBaseBadge } from "./LowBaseBadge";
+import { ScrollArea } from "./ScrollArea";
 
 export interface TableView {
   columns: string[];
   rows: (string | number | null)[][];
+  /** Where each row's first cell links to, if anywhere (the CSV leaves these out). */
+  links?: string[];
 }
 
 interface Props {
@@ -45,7 +49,6 @@ export function Panel({ title, subtitle, meta, loading, error, controls, table, 
               type="button"
               onClick={() => setShowTable((v) => !v)}
               className="link text-xs"
-              aria-pressed={showTable}
               aria-label={showTable ? `Show ${title} as a chart` : `Show ${title} as a table`}
             >
               {showTable ? "Chart" : "Table"}
@@ -66,20 +69,24 @@ export function Panel({ title, subtitle, meta, loading, error, controls, table, 
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">Couldn't load this panel. {describeError(error)}</p>
       ) : showTable && table ? (
-        <div className="max-h-80 overflow-auto">
+        <ScrollArea label={`${title} table`} className="max-h-80 overflow-auto">
           <table className="w-full text-left text-sm">
             <thead className="muted sticky top-0 bg-white text-xs uppercase dark:bg-zinc-900">
-              <tr>{table.columns.map((c) => <th key={c} className="py-1 pr-3 font-medium">{c}</th>)}</tr>
+              <tr>{table.columns.map((c, i) => <th key={i} scope="col" className="py-1 pr-3 font-medium">{c}</th>)}</tr>
             </thead>
             <tbody>
               {table.rows.map((row, i) => (
                 <tr key={i} className="border-t border-slate-100 dark:border-zinc-800">
-                  {row.map((cell, j) => <td key={j} className="py-1 pr-3 tabular-nums">{cell ?? "–"}</td>)}
+                  {row.map((cell, j) => (
+                    <td key={j} className="py-1 pr-3 tabular-nums">
+                      {j === 0 && table.links?.[i] ? <a {...linkProps(table.links[i])} className="link">{cell}</a> : cell ?? "–"}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       ) : (
         children
       )}

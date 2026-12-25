@@ -1,6 +1,8 @@
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useChartTheme } from "../chartTheme";
+import { trendText } from "../chartText";
+import { DASHES, useChartTheme } from "../chartTheme";
 import type { Annotation, FunnelTrendRow } from "../types";
+import { ChartFigure, legendText } from "./ChartFigure";
 import { noteLines } from "./noteLines";
 import { describePoint, SignificanceNote, trendDot } from "./chartDots";
 
@@ -28,46 +30,54 @@ export function FunnelTrendChart({ rows, notes }: { rows: FunnelTrendRow[]; note
       ? { aware_pct__from: row.window_start, considered_pct__from: row.window_start, preferred_pct__from: row.window_start }
       : {}),
   }));
+  const description = trendText(
+    "Line chart, funnel by month",
+    STAGES.map((stage) => ({ name: stage.name, points: rows.map((r) => ({ wave: r.wave, value: r[stage.key] })), unit: "%" })),
+  );
   return (
     <>
-      <ResponsiveContainer width="100%" height={280}>
-        <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
-          <CartesianGrid stroke={theme.grid} vertical={false} />
-          <XAxis dataKey="wave" {...theme.axisProps} minTickGap={24} />
-          <YAxis {...theme.axisProps} domain={[0, 100]} unit="%" width={48} />
-          <Tooltip
-            {...theme.tooltip}
-            formatter={(value, name, item) => {
-              const stage = STAGES.find((s) => s.name === name)!;
-              return [describePoint(value, item.payload as Record<string, unknown>, stage.key, "%"), name];
-            }}
-          />
-          {noteLines(notes, rows.map((r) => r.wave), theme)}
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Area
-            dataKey="considered_band"
-            stroke="none"
-            fill={theme.funnel.considered}
-            fillOpacity={0.12}
-            isAnimationActive={false}
-            legendType="none"
-            tooltipType="none"
-            activeDot={false}
-          />
-          {STAGES.map((stage) => (
-            <Line
-              key={stage.key}
-              dataKey={stage.key}
-              name={stage.name}
-              stroke={theme.funnel[stage.tone]}
-              strokeWidth={2}
-              dot={trendDot(stage.key, theme.funnel[stage.tone], theme)}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: theme.surface }}
-              isAnimationActive={false}
+      <ChartFigure label={description}>
+        <ResponsiveContainer width="100%" height={280}>
+          <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
+            <CartesianGrid stroke={theme.grid} vertical={false} />
+            <XAxis dataKey="wave" {...theme.axisProps} minTickGap={24} />
+            <YAxis {...theme.axisProps} domain={[0, 100]} unit="%" width={48} />
+            <Tooltip
+              {...theme.tooltip}
+              formatter={(value, name, item) => {
+                const stage = STAGES.find((s) => s.name === name)!;
+                return [describePoint(value, item.payload as Record<string, unknown>, stage.key, "%"), name];
+              }}
             />
-          ))}
-        </ComposedChart>
-      </ResponsiveContainer>
+            {noteLines(notes, rows.map((r) => r.wave), theme)}
+            <Legend formatter={legendText(theme.ink.primary)} wrapperStyle={{ fontSize: 12 }} />
+            <Area
+              dataKey="considered_band"
+              stroke="none"
+              fill={theme.funnel.considered}
+              fillOpacity={0.12}
+              isAnimationActive={false}
+              legendType="none"
+              tooltipType="none"
+              activeDot={false}
+            />
+            {STAGES.map((stage, i) => (
+              <Line
+                key={stage.key}
+                dataKey={stage.key}
+                name={stage.name}
+                stroke={theme.funnel[stage.tone]}
+                strokeWidth={2}
+                strokeDasharray={DASHES[i]}
+                legendType="plainline"
+                dot={trendDot(stage.key, theme.funnel[stage.tone], theme)}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: theme.surface }}
+                isAnimationActive={false}
+              />
+            ))}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </ChartFigure>
       <SignificanceNote show={rows.some((r) => r.significant)} lowBase={rows.some((r) => r.low_base)} band={rows.some((r) => r.considered_moe != null)} />
     </>
   );

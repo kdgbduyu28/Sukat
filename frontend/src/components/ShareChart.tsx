@@ -1,6 +1,8 @@
 import { Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useChartTheme } from "../chartTheme";
+import { trendText } from "../chartText";
+import { DASHES, useChartTheme } from "../chartTheme";
 import type { ShareRow } from "../types";
+import { ChartFigure, legendText } from "./ChartFigure";
 
 const OTHER = "__other";
 
@@ -41,43 +43,54 @@ export function ShareChart({
   const series = [...keep, ...(hasOther ? [OTHER] : [])];
   const name = (key: string) => (key === OTHER ? "Other" : label(key));
 
+  const points = (key: string) =>
+    [...byWave.values()].map((entry) => ({ wave: String(entry.wave), value: entry[key] === undefined ? null : Number(entry[key]) }));
+  const description = trendText(
+    `${lines ? "Line" : "Stacked area"} chart, share by month`,
+    series.map((key) => ({ name: name(key), points: points(key), unit: "%" })),
+  );
+
   if (lines) {
     return (
-      <ResponsiveContainer width="100%" height={300}>
-        <LineChart data={[...byWave.values()]} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
-          <CartesianGrid stroke={theme.grid} vertical={false} />
-          <XAxis dataKey="wave" {...theme.axisProps} minTickGap={24} />
-          <YAxis {...theme.axisProps} domain={[0, "auto"]} unit="%" width={48} />
-          <Tooltip {...theme.tooltip} formatter={(value, key) => [`${value}%`, name(String(key))]} itemSorter={(item) => -Number(item.value)} />
-          <Legend formatter={(value) => name(String(value))} wrapperStyle={{ fontSize: 12 }} />
-          {series.map((key, i) => (
-            <Line key={key} dataKey={key} stroke={theme.series[i]} strokeWidth={2} dot={false} isAnimationActive={false} />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
+      <ChartFigure label={description}>
+        <ResponsiveContainer width="100%" height={300}>
+          <LineChart data={[...byWave.values()]} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
+            <CartesianGrid stroke={theme.grid} vertical={false} />
+            <XAxis dataKey="wave" {...theme.axisProps} minTickGap={24} />
+            <YAxis {...theme.axisProps} domain={[0, "auto"]} unit="%" width={48} />
+            <Tooltip {...theme.tooltip} formatter={(value, key) => [`${value}%`, name(String(key))]} itemSorter={(item) => -Number(item.value)} />
+            <Legend formatter={legendText(theme.ink.primary, name)} wrapperStyle={{ fontSize: 12 }} />
+            {series.map((key, i) => (
+              <Line key={key} dataKey={key} stroke={theme.series[i]} strokeWidth={2} strokeDasharray={DASHES[i]} legendType="plainline" dot={false} isAnimationActive={false} />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </ChartFigure>
     );
   }
 
   return (
-    <ResponsiveContainer width="100%" height={300}>
-      <AreaChart data={[...byWave.values()]} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
-        <CartesianGrid stroke={theme.grid} vertical={false} />
-        <XAxis dataKey="wave" {...theme.axisProps} minTickGap={24} />
-        <YAxis {...theme.axisProps} domain={[0, 100]} unit="%" width={48} allowDataOverflow />
-        <Tooltip {...theme.tooltip} formatter={(value, key) => [`${value}%`, name(String(key))]} itemSorter={(item) => -Number(item.value)} />
-        <Legend formatter={(value) => name(String(value))} wrapperStyle={{ fontSize: 12 }} />
-        {series.map((key, i) => (
-          <Area
-            key={key}
-            dataKey={key}
-            stackId="share"
-            stroke={key === OTHER ? theme.lowBase : theme.series[i]}
-            fill={key === OTHER ? theme.lowBase : theme.series[i]}
-            fillOpacity={0.75}
-            isAnimationActive={false}
-          />
-        ))}
-      </AreaChart>
-    </ResponsiveContainer>
+    <ChartFigure label={description}>
+      <ResponsiveContainer width="100%" height={300}>
+        <AreaChart data={[...byWave.values()]} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
+          <CartesianGrid stroke={theme.grid} vertical={false} />
+          <XAxis dataKey="wave" {...theme.axisProps} minTickGap={24} />
+          <YAxis {...theme.axisProps} domain={[0, 100]} unit="%" width={48} allowDataOverflow />
+          <Tooltip {...theme.tooltip} formatter={(value, key) => [`${value}%`, name(String(key))]} itemSorter={(item) => -Number(item.value)} />
+          <Legend formatter={legendText(theme.ink.primary, name)} wrapperStyle={{ fontSize: 12 }} />
+          {series.map((key, i) => (
+            <Area
+              key={key}
+              dataKey={key}
+              stackId="share"
+              stroke={key === OTHER ? theme.lowBase : theme.series[i]}
+              fill={key === OTHER ? theme.lowBase : theme.series[i]}
+              fillOpacity={0.75}
+              isAnimationActive={false}
+            />
+          ))}
+        </AreaChart>
+      </ResponsiveContainer>
+    </ChartFigure>
   );
 }

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { barText } from "../chartText";
 import { useChartTheme } from "../chartTheme";
 import { useApi, useDebounced } from "../hooks";
 import type { SampleSize } from "../types";
+import { ChartFigure } from "./ChartFigure";
 import { Panel } from "./Panel";
 
 /**
@@ -88,16 +90,23 @@ export function SampleSizePanel() {
             </p>
           </div>
           <div>
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={data.curve} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
-                <CartesianGrid stroke={theme.grid} vertical={false} />
-                <XAxis dataKey="n" {...theme.axisProps} tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : String(v))} />
-                <YAxis {...theme.axisProps} unit=" pts" width={56} />
-                <Tooltip {...theme.tooltip} labelFormatter={(v) => `${Number(v).toLocaleString()} per group`} formatter={(v) => [`${v} pts`, "Smallest change"]} />
-                <ReferenceLine y={change} stroke={theme.ink.muted} strokeDasharray="3 3" />
-                <Line dataKey="detectable" stroke={theme.series[0]} strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />
-              </LineChart>
-            </ResponsiveContainer>
+            <ChartFigure
+              label={barText(
+                "Line chart, smallest change flagged by people per group",
+                data.curve.map((c) => ({ name: c.n.toLocaleString(), value: c.detectable === null ? "none" : `${c.detectable} points` })),
+              )}
+            >
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart data={data.curve} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
+                  <CartesianGrid stroke={theme.grid} vertical={false} />
+                  <XAxis dataKey="n" {...theme.axisProps} tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : String(v))} />
+                  <YAxis {...theme.axisProps} unit=" pts" width={56} />
+                  <Tooltip {...theme.tooltip} labelFormatter={(v) => `${Number(v).toLocaleString()} per group`} formatter={(v) => [`${v} pts`, "Smallest change"]} />
+                  <ReferenceLine y={change} stroke={theme.ink.muted} strokeDasharray="3 3" />
+                  <Line dataKey="detectable" stroke={theme.series[0]} strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartFigure>
             <p className="muted text-xs">Smallest change flagged, by people per group. Dashed: the change you want to detect.</p>
           </div>
         </div>
