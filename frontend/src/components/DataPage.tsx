@@ -3,6 +3,7 @@ import type { Meta, Option, WaveBase } from "../types";
 import { Panel } from "./Panel";
 import { SampleBalancePanel } from "./SampleBalancePanel";
 import { SampleSizePanel } from "./SampleSizePanel";
+import { ScrollArea } from "./ScrollArea";
 
 const QUESTIONS: { field: string; question: string; answers: string; meta?: keyof Meta }[] = [
   { field: "age_band", question: "Which age group are you in?", answers: "One band", meta: "age_bands" },
@@ -38,13 +39,13 @@ export function DataPage({ meta }: { meta: Meta }) {
           rows: QUESTIONS.map((q) => [q.field, q.question, q.answers, codes(q.meta) ?? ""]),
         }}
       >
-        <div className="overflow-x-auto">
+        <ScrollArea label="Questions and codes" className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="muted text-xs">
               <tr>
-                <th className="p-2 font-medium">Field</th>
-                <th className="p-2 font-medium">Question</th>
-                <th className="p-2 font-medium">Answers and codes</th>
+                <th scope="col" className="p-2 font-medium">Field</th>
+                <th scope="col" className="p-2 font-medium">Question</th>
+                <th scope="col" className="p-2 font-medium">Answers and codes</th>
               </tr>
             </thead>
             <tbody>
@@ -60,7 +61,7 @@ export function DataPage({ meta }: { meta: Meta }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </Panel>
 
       <SampleBalancePanel meta={meta} />
@@ -79,15 +80,15 @@ export function DataPage({ meta }: { meta: Meta }) {
           rows: rows.map((r) => [r.wave, r.n, r.ratings, r.effective_base, r.efficiency_pct]),
         }}
       >
-        <div className="max-h-[28rem] overflow-auto">
+        <ScrollArea label="Sample by month" className="max-h-[28rem] overflow-auto">
           <table className="w-full text-right text-sm tabular-nums">
             <thead className="muted sticky top-0 bg-white text-xs dark:bg-zinc-900">
               <tr>
-                <th className="p-2 text-left font-medium">Month</th>
-                <th className="p-2 font-medium">Respondents</th>
-                <th className="p-2 font-medium">Brand ratings</th>
-                <th className="p-2 font-medium">Effective base</th>
-                <th className="p-2 font-medium">Weighting efficiency</th>
+                <th scope="col" className="p-2 text-left font-medium">Month</th>
+                <th scope="col" className="p-2 font-medium">Respondents</th>
+                <th scope="col" className="p-2 font-medium">Brand ratings</th>
+                <th scope="col" className="p-2 font-medium">Effective base</th>
+                <th scope="col" className="p-2 font-medium">Weighting efficiency</th>
               </tr>
             </thead>
             <tbody>
@@ -109,7 +110,7 @@ export function DataPage({ meta }: { meta: Meta }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </Panel>
     </div>
   );

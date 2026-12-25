@@ -5,6 +5,8 @@ import { useLocation, useSetParams } from "../router";
 import type { Crosstab, CrosstabCell, CrosstabMargin, Meta } from "../types";
 import { FilterBar } from "./FilterBar";
 import { Panel } from "./Panel";
+import { ScrollArea } from "./ScrollArea";
+import { SignificantMark } from "./SignificantMark";
 import { UnderTheHood } from "./UnderTheHood";
 
 const METRICS = [
@@ -102,23 +104,23 @@ export function CrosstabPage({ meta }: { meta: Meta }) {
       >
         {data && (
           <>
-            <div className="overflow-x-auto">
+            <ScrollArea label="Crosstab table" className="overflow-x-auto">
               <table className="w-full border-separate border-spacing-0 text-sm tabular-nums">
                 <thead>
                   <tr>
-                    <th className="muted sticky left-0 bg-white p-2 text-left text-xs font-medium dark:bg-zinc-900">
+                    <th scope="col" className="muted sticky left-0 bg-white p-2 text-left text-xs font-medium dark:bg-zinc-900">
                       {rowLabel} ↓ · {colLabel} →
                     </th>
                     {data.cols.map((c) => (
-                      <th key={c.value} className="muted min-w-[4.5rem] p-2 text-right text-xs font-medium">{c.label}</th>
+                      <th key={c.value} scope="col" className="muted min-w-[4.5rem] p-2 text-right text-xs font-medium">{c.label}</th>
                     ))}
-                    <th className="p-2 text-right text-xs font-semibold">Total</th>
+                    <th scope="col" className="p-2 text-right text-xs font-semibold">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.rows.map((r) => (
                     <tr key={r.value}>
-                      <th className="sticky left-0 whitespace-nowrap bg-white p-2 text-left font-medium dark:bg-zinc-900">{r.label}</th>
+                      <th scope="row" className="sticky left-0 whitespace-nowrap bg-white p-2 text-left font-medium dark:bg-zinc-900">{r.label}</th>
                       {data.cols.map((c) => (
                         <Cell key={c.value} cell={cell(r.value, c.value)} unit={metric.unit} low={low} high={high} />
                       ))}
@@ -126,7 +128,7 @@ export function CrosstabPage({ meta }: { meta: Meta }) {
                     </tr>
                   ))}
                   <tr className="border-t">
-                    <th className="sticky left-0 bg-white p-2 text-left font-semibold dark:bg-zinc-900">Total</th>
+                    <th scope="row" className="sticky left-0 bg-white p-2 text-left font-semibold dark:bg-zinc-900">Total</th>
                     {data.col_totals.map((t) => <Margin key={t.value} margin={t} unit={metric.unit} />)}
                     <td className="p-2 text-right font-semibold">
                       {data.total.value ?? "–"}
@@ -136,7 +138,7 @@ export function CrosstabPage({ meta }: { meta: Meta }) {
                   </tr>
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
             <p className="muted mt-2 text-xs">
               Darker cells are higher. <span className="text-emerald-700 dark:text-emerald-400">▲</span> /{" "}
               <span className="text-orange-700 dark:text-orange-400">▼</span>: significantly higher or lower than everyone
@@ -147,12 +149,6 @@ export function CrosstabPage({ meta }: { meta: Meta }) {
       </Panel>
     </>
   );
-}
-
-function Mark({ sig }: { sig: CrosstabCell["sig"] }) {
-  if (sig === "higher") return <span className="text-emerald-700 dark:text-emerald-400"> ▲</span>;
-  if (sig === "lower") return <span className="text-orange-700 dark:text-orange-400"> ▼</span>;
-  return null;
 }
 
 function Cell({ cell, unit, low, high }: { cell?: CrosstabCell; unit: string; low: number; high: number }) {
@@ -167,7 +163,8 @@ function Cell({ cell, unit, low, high }: { cell?: CrosstabCell; unit: string; lo
     >
       {cell.value}
       {unit}
-      <Mark sig={cell.sig} />
+      <SignificantMark sig={cell.sig} />
+      {cell.low_base && <span className="sr-only"> (low base)</span>}
     </td>
   );
 }
@@ -178,7 +175,7 @@ function Margin({ margin, unit }: { margin?: CrosstabMargin; unit: string }) {
     <td className="p-2 text-right font-semibold" title={`n=${margin.n.toLocaleString()}`}>
       {margin.total}
       {unit}
-      <Mark sig={margin.sig} />
+      <SignificantMark sig={margin.sig} />
     </td>
   );
 }

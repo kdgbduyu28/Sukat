@@ -14,6 +14,7 @@ import { NpsTrendChart } from "./NpsTrendChart";
 import { OwnersPanel } from "./OwnersPanel";
 import { Panel } from "./Panel";
 import { ProfileChart } from "./ProfileChart";
+import { ScrollArea } from "./ScrollArea";
 import { UnderTheHood } from "./UnderTheHood";
 
 /** One brand: its funnel and NPS over time, who drives it, and what changed. */
@@ -24,7 +25,7 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
   const [filters, setFilters] = useUrlFilters(meta);
   const debounced = useDebounced(filters);
   const query = buildQuery(debounced);
-  const { label } = useLabels(meta);
+  const { label, brandName } = useLabels(meta);
   const page = useApi<BrandPageData>(`/api/brands/${slug}/${query ? `?${query}` : ""}`);
   const by = DIMENSIONS.find((d) => d.value === params.get("by")) ?? DIMENSIONS[3];
   const { brands: watched, watch, unwatch } = useWatchlist();
@@ -42,7 +43,8 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
   if (page.error instanceof ApiError && page.error.status === 404) {
     return (
       <div className="card text-sm">
-        No brand called “{slug}”. <a {...linkProps("/brands")} className="link">See all brands</a>
+        <h1 className="sr-only">Brand not found</h1>
+        No brand called “{slug}”. <a {...linkProps("/brands")} className="link-inline">See all brands</a>
       </div>
     );
   }
@@ -60,6 +62,8 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
           .map((r) => ({ wave: r.wave, vs: r.vs_wave, what: "NPS", change: r.change!, unit: "", to: String(r.nps) })),
       ].sort((a, b) => b.wave.localeCompare(a.wave))
     : [];
+  // This brand's months, then the rival's when one is picked: the chart and its table show the same rows.
+  const npsRows = data ? [...data.nps_trend.data, ...(rival ? rivalTrend.data?.data ?? [] : [])] : [];
   const latest = data?.funnel_trend.data.at(-1);
   const latestNps = data?.nps_trend.data.at(-1);
   const profile = data?.profile.data.filter((r) => r.dimension === by.value) ?? [];
@@ -78,7 +82,6 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
               type="button"
               onClick={() => (watching ? unwatch : watch).mutate(slug)}
               disabled={watch.isPending || unwatch.isPending}
-              aria-pressed={watching}
               className={`chip ${watching ? "chip-on" : "chip-off"}`}
               title="Get an alert when this brand's consideration or NPS changes significantly"
             >
@@ -145,21 +148,21 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
               {meta.brands.filter((b) => b.slug !== slug).map((b) => <option key={b.slug} value={b.slug}>vs {b.name}</option>)}
             </select>
           }
-          error={page.error}
+          error={page.error ?? rivalTrend.error}
           table={
             data && {
-              columns: ["Wave", "NPS", "±", "n", "Change", "Significant"],
-              rows: data.nps_trend.data.map((r) => [r.wave, r.nps, r.moe ?? null, r.n, r.change ?? null, r.significant ? "yes" : ""]),
+              columns: ["Wave", "Brand", "NPS", "±", "n", "Change", "Significant"],
+              rows: npsRows.map((r) => [r.wave, brandName(r.brand), r.nps, r.moe ?? null, r.n, r.change ?? null, r.significant ? "yes" : ""]),
             }
           }
         >
           {data &&
             (data.nps_trend.data.length ? (
               <NpsTrendChart
-                rows={[...data.nps_trend.data, ...(rival ? rivalTrend.data?.data ?? [] : [])]}
+                rows={npsRows}
                 brands={rival ? [slug, rival] : [slug]}
                 colors={{ [slug]: theme.series[0], [rival]: theme.series[1] }}
-                brandName={(s) => (s === slug ? name : meta.brands.find((b) => b.slug === s)?.name ?? s)}
+                brandName={brandName}
                 notes={notes}
                 band
               />
@@ -199,24 +202,26 @@ export function BrandPage({ meta, slug }: { meta: Meta; slug: string }) {
           {data && (data.profile.meta.n ? <ProfileChart rows={profile} label={(s) => label(by.metaKey, s)} brandName={name} /> : <Empty />)}
         </Panel>
 
-        <OwnersPanel owners={data?.owners} name={name} loading={page.isFetching} />
+        <OwnersPanel owners={data?.owners} name={name} loading={page.isFetching} error={page.error} />
 
-        <Panel className="lg:col-span-2" title="What changed" subtitle={`Month-on-month moves that are statistically significant (${confidence}%)`} loading={page.isFetching}>
+        <Panel className="lg:col-span-2" title="What changed" subtitle={`Month-on-month moves that are statistically significant (${confidence}%)`} loading={page.isFetching} error={page.error}>
           {changes.length === 0 ? (
             <p className="muted text-sm">
               {data ? "No significant month-on-month changes under these filters." : "Loading…"}
             </p>
           ) : (
-            <ul className="max-h-72 space-y-2 overflow-auto text-sm">
-              {changes.map((c) => (
-                <li key={`${c.what}-${c.wave}`} className="flex flex-wrap items-center gap-2">
-                  <span className="muted w-16 tabular-nums">{c.wave}</span>
-                  <span className="font-medium">{c.what}</span>
-                  <SignificantBadge value={c.change} unit={c.unit} />
-                  <span className="muted">to {c.to}, vs {c.vs}</span>
-                </li>
-              ))}
-            </ul>
+            <ScrollArea label="Significant changes" className="max-h-72 overflow-auto">
+              <ul className="space-y-2 text-sm">
+                {changes.map((c) => (
+                  <li key={`${c.what}-${c.wave}`} className="flex flex-wrap items-center gap-2">
+                    <span className="muted w-16 tabular-nums">{c.wave}</span>
+                    <span className="font-medium">{c.what}</span>
+                    <SignificantBadge value={c.change} unit={c.unit} />
+                    <span className="muted">to {c.to}, vs {c.vs}</span>
+                  </li>
+                ))}
+              </ul>
+            </ScrollArea>
           )}
         </Panel>
 

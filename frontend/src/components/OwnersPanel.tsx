@@ -3,7 +3,7 @@ import type { Envelope, OwnerRow } from "../types";
 import { Panel } from "./Panel";
 
 /** How a brand's drivers feel about it, against everyone matching the filters. */
-export function OwnersPanel({ owners, name, loading }: { owners?: Envelope<OwnerRow>; name: string; loading: boolean }) {
+export function OwnersPanel({ owners, name, loading, error }: { owners?: Envelope<OwnerRow>; name: string; loading: boolean; error?: unknown }) {
   const theme = useChartTheme();
   const rows = owners?.data ?? [];
   const label = (row: OwnerRow) => (row.group === "drivers" ? `${name} drivers` : "Everyone");
@@ -14,6 +14,7 @@ export function OwnersPanel({ owners, name, loading }: { owners?: Envelope<Owner
       subtitle={`How ${name} drivers rate their car, against everyone matching the filters`}
       meta={owners?.meta}
       loading={loading}
+      error={error}
       table={
         owners && {
           columns: ["Group", "n", "NPS", "Promoters %", "Passives %", "Detractors %", "Satisfaction (1–5)", "In the market %"],
@@ -68,7 +69,7 @@ function Compare(props: { term: string; note: string; drivers: number | null; ma
   const { term, note, drivers, market, unit = "" } = props;
   return (
     <div className="rounded-lg bg-slate-50 p-3 dark:bg-zinc-800/60">
-      <dt className="muted text-xs">{term} <span className="opacity-70">· {note}</span></dt>
+      <dt className="muted text-xs">{term} · {note}</dt>
       <dd className="mt-1 text-lg font-semibold tabular-nums">
         {drivers ?? "–"}{drivers !== null && unit}
         <span className="muted ml-2 text-xs font-normal">vs {market ?? "–"}{market !== null && unit} everyone</span>

@@ -6,6 +6,7 @@ import { CompareChart } from "./CompareChart";
 import { ConfidenceSelect, FilterBar, WeightingSwitch } from "./FilterBar";
 import { LowBaseBadge, SignificantBadge } from "./LowBaseBadge";
 import { Panel } from "./Panel";
+import { ScrollArea } from "./ScrollArea";
 
 // Ready-made comparisons, so a first-time visitor sees something at once.
 // Built with URLSearchParams so "65+" is encoded (a bare "+" means a space).
@@ -81,6 +82,10 @@ export function ComparePage({ meta }: { meta: Meta }) {
           subtitle="% of people shown each brand who would consider it. ● marks a significant difference."
           loading={result.isFetching}
           error={result.error}
+          table={{
+            columns: ["Brand", "Consider A %", "Consider B %", "Significant"],
+            rows: rows.map((r) => [r.name, r.a.considered_pct, r.b.considered_pct, r.consider_significant ? "yes" : ""]),
+          }}
         >
           {rows.length > 0 && <CompareChart rows={rows} />}
         </Panel>
@@ -91,28 +96,28 @@ export function ComparePage({ meta }: { meta: Meta }) {
           loading={result.isFetching}
           error={result.error}
           table={{
-            columns: ["Brand", "Consider A %", "Consider B %", "Diff (pts)", "Significant", "NPS A", "NPS B", "NPS diff", "Significant"],
+            columns: ["Brand", "Consider A %", "Consider B %", "Consider diff (pts)", "Consider significant", "NPS A", "NPS B", "NPS diff", "NPS significant"],
             rows: rows.map((r) => [
               r.name, r.a.considered_pct, r.b.considered_pct, r.consider_diff, r.consider_significant ? "yes" : "",
               r.a.nps, r.b.nps, r.nps_diff, r.nps_significant ? "yes" : "",
             ]),
           }}
         >
-          <div className="overflow-x-auto">
+          <ScrollArea label="Differences by brand" className="overflow-x-auto">
             <table className="w-full whitespace-nowrap text-left text-sm tabular-nums">
               <thead className="muted text-xs uppercase">
                 <tr>
-                  <th className="py-1 pr-3 font-medium">Brand</th>
-                  <th className="py-1 pr-3 font-medium">Consider A / B</th>
-                  <th className="py-1 pr-3 font-medium">Gap</th>
-                  <th className="py-1 pr-3 font-medium">NPS A / B</th>
-                  <th className="py-1 pr-3 font-medium">Gap</th>
+                  <th scope="col" className="py-1 pr-3 font-medium">Brand</th>
+                  <th scope="col" className="py-1 pr-3 font-medium">Consider A / B</th>
+                  <th scope="col" className="py-1 pr-3 font-medium"><span className="sr-only">Consideration </span>Gap</th>
+                  <th scope="col" className="py-1 pr-3 font-medium">NPS A / B</th>
+                  <th scope="col" className="py-1 pr-3 font-medium"><span className="sr-only">NPS </span>Gap</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.brand} className="border-t border-slate-100 dark:border-zinc-800">
-                    <td className="py-1.5 pr-3 font-medium">{r.name}</td>
+                    <th scope="row" className="py-1.5 pr-3 font-medium">{r.name}</th>
                     <td className="py-1.5 pr-3">{r.a.considered_pct}% / {r.b.considered_pct}%</td>
                     <td className="py-1.5 pr-3">
                       {r.consider_significant ? <SignificantBadge value={r.consider_diff} unit=" pts" /> : <span className="muted">{signed(r.consider_diff)}</span>}
@@ -131,7 +136,7 @@ export function ComparePage({ meta }: { meta: Meta }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
           <p className="muted mt-2 text-xs">
             Grey gaps could be noise from who happened to answer. Coloured ones pass a two-sided z test at {confidence}% with at
             least 50 people on each side.
@@ -150,7 +155,7 @@ function GroupCard(props: { title: string; tone: string; meta: Meta; filters: Fi
   const { title, tone, meta, filters, onChange, n } = props;
   const summary = describe(filters, meta);
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <div className="flex items-center gap-2 px-1 text-sm">
         <span className={`h-3 w-3 rounded-full ${tone}`} />
         <span className="font-semibold">{title}</span>

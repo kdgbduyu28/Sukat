@@ -54,7 +54,7 @@ export function InsightsPage({ meta }: { meta: Meta }) {
                     <Arrow item={item} />
                     <span>
                       {item.text}{" "}
-                      <a {...linkProps(brandLink(item, query))} className="link whitespace-nowrap text-xs">
+                      <a {...linkProps(brandLink(item, query))} className="link-inline whitespace-nowrap text-xs">
                         See {item.name} →
                       </a>
                     </span>
@@ -72,9 +72,9 @@ export function InsightsPage({ meta }: { meta: Meta }) {
 function Arrow({ item }: { item: Insight }) {
   if (item.kind === "segment") return <span className="text-indigo-600 dark:text-indigo-400" aria-hidden>●</span>;
   return item.direction === "up" ? (
-    <span className="text-emerald-700 dark:text-emerald-400" aria-label="up">▲</span>
+    <span className="text-emerald-700 dark:text-emerald-400" role="img" aria-label="up">▲</span>
   ) : (
-    <span className="text-orange-700 dark:text-orange-400" aria-label="down">▼</span>
+    <span className="text-orange-700 dark:text-orange-400" role="img" aria-label="down">▼</span>
   );
 }
 

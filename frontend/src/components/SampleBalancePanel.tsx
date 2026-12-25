@@ -57,9 +57,9 @@ export function SampleBalancePanel({ meta }: { meta: Meta }) {
           <div key={r.value} className="grid grid-cols-[8rem_1fr] items-center gap-3 text-sm">
             <span className="truncate">{r.label}</span>
             <div className="space-y-0.5" title={`Sample ${r.sample_pct}% · weighted ${r.weighted_pct}% · UK ${r.target_pct}%`}>
-              <Bar pct={r.sample_pct} max={max} tone="bg-slate-400 dark:bg-zinc-500" />
-              <Bar pct={r.weighted_pct} max={max} tone="bg-indigo-600 dark:bg-indigo-400" />
-              <Bar pct={r.target_pct} max={max} tone="bg-orange-500 dark:bg-orange-400" />
+              <Bar name="As interviewed" pct={r.sample_pct} max={max} tone="bg-slate-400 dark:bg-zinc-500" />
+              <Bar name="Weighted" pct={r.weighted_pct} max={max} tone="bg-indigo-600 dark:bg-indigo-400" />
+              <Bar name="UK target" pct={r.target_pct} max={max} tone="bg-orange-500 dark:bg-orange-400" />
             </div>
           </div>
         ))}
@@ -73,13 +73,13 @@ export function SampleBalancePanel({ meta }: { meta: Meta }) {
   );
 }
 
-function Bar({ pct, max, tone }: { pct: number; max: number; tone: string }) {
+function Bar({ name, pct, max, tone }: { name: string; pct: number; max: number; tone: string }) {
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-zinc-800">
         <div className={`h-full rounded ${tone}`} style={{ width: `${(100 * pct) / max}%` }} />
       </div>
-      <span className="muted w-10 text-right text-xs tabular-nums">{pct}%</span>
+      <span className="muted w-10 text-right text-xs tabular-nums"><span className="sr-only">{name} </span>{pct}%</span>
     </div>
   );
 }

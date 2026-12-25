@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useApi } from "../hooks";
 import type { SystemStatus } from "../types";
 import { Panel } from "./Panel";
+import { ScrollArea } from "./ScrollArea";
 
 /** Bytes as "1.4 GB", "229 MB". */
 export function formatBytes(bytes: number): string {
@@ -63,9 +64,9 @@ export function SystemPage() {
           >
             <div className="space-y-2">
               {(data?.tables ?? []).map((t) => (
-                <div key={t.table} className="grid grid-cols-[11rem_1fr_6rem_5rem] items-center gap-3 text-sm tabular-nums">
+                <div key={t.table} className="grid grid-cols-[minmax(0,1fr)_5.5rem_4rem] items-center gap-3 sm:grid-cols-[11rem_1fr_6rem_5rem] text-sm tabular-nums">
                   <span className="truncate" title={t.table}>{t.label}</span>
-                  <span className="h-2 overflow-hidden rounded bg-slate-100 dark:bg-zinc-800" aria-hidden>
+                  <span className="hidden h-2 overflow-hidden rounded bg-slate-100 dark:bg-zinc-800 sm:block" aria-hidden>
                     <span
                       className={`block h-full rounded ${t.table.includes("summary") ? "bg-emerald-500" : "bg-indigo-600 dark:bg-indigo-400"}`}
                       style={{ width: `${(100 * t.size_bytes) / biggest}%` }}
@@ -86,30 +87,32 @@ export function SystemPage() {
             {data && data.imports.length === 0 ? (
               <p className="muted text-sm">No imports yet: the data came from the seed.</p>
             ) : (
-              <table className="w-full text-sm tabular-nums">
-                <thead className="muted text-left text-xs">
-                  <tr>
-                    <th className="py-1 font-medium">Month</th>
-                    <th className="py-1 font-medium">Result</th>
-                    <th className="py-1 text-right font-medium">Rows</th>
-                    <th className="py-1 text-right font-medium">Seconds</th>
-                    <th className="py-1 text-right font-medium">When</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data?.imports ?? []).map((job) => (
-                    <tr key={job.created_at} className="border-t border-slate-200 dark:border-zinc-800">
-                      <td className="py-1">{job.month}</td>
-                      <td className={`py-1 ${job.status === "done" ? "text-emerald-700 dark:text-emerald-400" : "text-orange-700 dark:text-orange-400"}`}>
-                        {job.status === "done" ? "Loaded" : "Rejected"}
-                      </td>
-                      <td className="py-1 text-right">{job.rows.toLocaleString()}</td>
-                      <td className="py-1 text-right">{job.seconds}</td>
-                      <td className="muted py-1 text-right">{new Date(job.created_at).toLocaleString()}</td>
+              <ScrollArea label="Recent imports table" className="overflow-x-auto">
+                <table className="w-full text-sm tabular-nums">
+                  <thead className="muted text-left text-xs">
+                    <tr>
+                      <th scope="col" className="py-1 font-medium">Month</th>
+                      <th scope="col" className="py-1 font-medium">Result</th>
+                      <th scope="col" className="py-1 text-right font-medium">Rows</th>
+                      <th scope="col" className="py-1 text-right font-medium">Seconds</th>
+                      <th scope="col" className="py-1 text-right font-medium">When</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(data?.imports ?? []).map((job) => (
+                      <tr key={job.created_at} className="border-t border-slate-200 dark:border-zinc-800">
+                        <td className="py-1">{job.month}</td>
+                        <td className={`py-1 ${job.status === "done" ? "text-emerald-700 dark:text-emerald-400" : "text-orange-700 dark:text-orange-400"}`}>
+                          {job.status === "done" ? "Loaded" : "Rejected"}
+                        </td>
+                        <td className="py-1 text-right">{job.rows.toLocaleString()}</td>
+                        <td className="py-1 text-right">{job.seconds}</td>
+                        <td className="muted py-1 text-right">{new Date(job.created_at).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollArea>
             )}
           </Panel>
         </>
