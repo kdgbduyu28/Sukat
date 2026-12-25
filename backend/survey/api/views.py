@@ -484,6 +484,11 @@ class RespondentExportView(APIView):
     `X-Truncated` whether the cap cut the file short.
     """
 
+    def perform_content_negotiation(self, request, force=False):
+        # The renderers only know JSON, so asking for text/csv would be answered 406. The file is
+        # streamed past them; they are only used for errors.
+        return super().perform_content_negotiation(request, force=True)
+
     def get(self, request):
         filters, _ = _filters(request.query_params)
         qs = metrics.respondents_queryset(filters).order_by("-id")

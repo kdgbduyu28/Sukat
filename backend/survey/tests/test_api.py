@@ -261,6 +261,15 @@ def test_respondent_export_csv(client):
     assert all(",Electric," in line for line in lines[1:])
 
 
+def test_respondent_export_answers_a_browser_asking_for_csv(client):
+    response = client.get("/api/respondents/export/", HTTP_ACCEPT="text/csv")
+    assert response.status_code == 200
+    assert response["Content-Type"] == "text/csv"
+    bad = client.get("/api/respondents/export/?age_band=nonsense", HTTP_ACCEPT="text/csv")
+    assert bad.status_code == 400
+    assert "age_band" in bad.json()
+
+
 def test_respondent_export_is_capped(client, monkeypatch):
     from survey.api import views
 
