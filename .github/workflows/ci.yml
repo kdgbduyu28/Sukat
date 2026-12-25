@@ -1,5 +1,5 @@
-# Runs on every push and pull request: lint + tests for the API, and
-# tests + typecheck + build for the dashboard.
+# Runs on every push and pull request: lint + tests for the API, tests +
+# typecheck + build for the dashboard, and browser tests of the two together.
 name: CI
 
 on:
@@ -72,3 +72,50 @@ jobs:
         run: npx tsc -b --noEmit
       - name: Build
         run: npm run build
+
+  # The real dashboard in a browser, against the real API and a small seeded
+  # database. Playwright migrates, seeds, builds and starts everything itself.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: sukat
+          POSTGRES_PASSWORD: sukat
+          POSTGRES_DB: sukat_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sukat"
+          --health-interval 2s
+          --health-retries 20
+    env:
+      SUKAT_DB_PORT: "5432"
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --python 3.12
+        working-directory: backend
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Browser and accessibility tests
+        run: npm run e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7

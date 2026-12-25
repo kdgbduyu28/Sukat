@@ -91,9 +91,10 @@ The brands are invented and no respondent is a real person.
 - **Sample size calculator:** people needed to flag a change of a given size,
   the smallest change a sample can flag (at a chosen confidence and power),
   and the extra interviews weighting costs, from the latest weighting efficiency.
-- **Accessible:** every chart has a table view, keyboard focus is visible, a
-  skip link jumps past the navigation, loading is announced to screen
-  readers, and reduced-motion settings are respected.
+- **Accessible:** every chart has a table view and a description in words,
+  lines differ by dash as well as colour, keyboard focus is visible and follows
+  you to a new page, a skip link jumps past the navigation, loading and errors
+  are announced to screen readers, and reduced-motion settings are respected.
 - **Phones and dark mode.**
 
 ## Built for speed on big tables
@@ -138,8 +139,9 @@ Cloudflare Pages                   Render (Gunicorn)               Neon
 - **Frontend:** React 19, TypeScript, Vite, Tailwind, TanStack Query,
   Recharts. Routing is a small `pushState` router with all state in the URL.
 - **Quality:** 216 backend tests (pytest-django; including tests proving the
-  summary and raw tables give identical numbers), 29 frontend tests (Vitest +
-  Testing Library), ruff, and GitHub Actions CI with a real Postgres service.
+  summary and raw tables give identical numbers), 34 frontend tests (Vitest +
+  Testing Library), browser and accessibility tests (Playwright + axe), ruff, and
+  GitHub Actions CI with a real Postgres service.
 
 ## Run it locally
 
@@ -159,8 +161,26 @@ Run `docker compose up -d` instead of `make db-init` (same port and login).
 ```bash
 make test           # backend (pytest) + frontend (vitest)
 make lint           # ruff + TypeScript typecheck
+make test-e2e       # browser + accessibility tests (Playwright)
 make bench          # time each metric on raw vs summary tables
 ```
+
+### Browser tests
+
+[`frontend/e2e/`](frontend/e2e) drives the built dashboard in Chromium against
+the real Django API: signing in, filtering, changing a chart's question,
+exporting, comparing, saved views, keyboard use and a phone-sized run. Every
+main page is scanned with [axe](https://github.com/dequelabs/axe-core) for
+WCAG 2.1 A and AA problems, in light and dark.
+
+`npm run e2e` starts everything itself: it migrates and seeds 12,000 generated
+respondents into a database of its own (`sukat_e2e`, emptied on every run),
+then starts the API on port 8031 and the dashboard on 5191. The addresses are
+fixed to this machine, and a request to any other host fails the test, so a
+run can't reach the live site or its data. `make test-e2e` creates the
+database first; the browser needs one `npx playwright install chromium` (in
+`frontend/`). CI runs the same tests on every push and keeps the report and
+traces of a failed run for a week.
 
 ## Deploy (all free tiers, no card)
 
