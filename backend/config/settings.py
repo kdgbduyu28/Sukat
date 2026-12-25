@@ -8,6 +8,8 @@ so the same code runs on a laptop and on Render:
     DATABASE_URL=postgres://  the database (Neon in production)
     SUKAT_ALLOWED_HOSTS       comma-separated host names Django will answer for
     SUKAT_CORS_ORIGINS        comma-separated origins the dashboard is served from
+    SUKAT_RATE_IP             requests allowed per IP address (default 300/min)
+    SUKAT_RATE_DEMO           demo sign-ins allowed per IP address (default 20/min)
 """
 
 import os
@@ -168,7 +170,11 @@ REST_FRAMEWORK = {
     # The live demo is public and everyone shares one demo account, so limit
     # by IP address rather than by user. See survey/api/throttles.py.
     "DEFAULT_THROTTLE_CLASSES": ["survey.api.throttles.IPRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"ip": "300/min", "demo": "20/min"},
+    # The browser tests raise these: a whole test run comes from one address.
+    "DEFAULT_THROTTLE_RATES": {
+        "ip": os.environ.get("SUKAT_RATE_IP", "300/min"),
+        "demo": os.environ.get("SUKAT_RATE_DEMO", "20/min"),
+    },
 }
 
 SPECTACULAR_SETTINGS = {

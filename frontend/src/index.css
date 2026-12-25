@@ -6,6 +6,13 @@ body {
   @apply bg-slate-50 text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
 }
 
+/* The browser's default placeholder grey is too faint to read. */
+@layer base {
+  input::placeholder {
+    @apply text-slate-500 dark:text-zinc-400;
+  }
+}
+
 @layer components {
   .card {
     @apply rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5 dark:bg-zinc-900 dark:ring-white/10;
@@ -19,6 +26,10 @@ body {
   .link {
     @apply text-indigo-600 hover:underline dark:text-indigo-400;
   }
+  /* A link inside a sentence: underlined, so it doesn't rely on colour to be seen. */
+  .link-inline {
+    @apply text-indigo-600 underline dark:text-indigo-400;
+  }
   .chip {
     @apply rounded-full border px-2.5 py-1 text-xs sm:py-0.5;
   }
@@ -26,7 +37,7 @@ body {
     @apply border-slate-300 bg-white text-slate-700 hover:border-slate-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:border-zinc-500;
   }
   .chip-on {
-    @apply border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500;
+    @apply border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500;
   }
 }
 
@@ -35,6 +46,9 @@ body {
   outline: 2px solid #4f46e5;
   outline-offset: 2px;
   border-radius: 4px;
+}
+.dark :focus-visible {
+  outline-color: #818cf8;
 }
 
 /* People who ask their system for less motion get none. */

@@ -57,6 +57,7 @@ export function VerbatimsPage({ meta }: { meta: Meta }) {
           title="Themes"
           subtitle="Share of comments, and the NPS of the people who wrote them. Click to read one."
           loading={result.isFetching}
+          error={result.error}
           table={data && { columns: ["Theme", "Comments", "%", "NPS"], rows: data.themes.map((t) => [t.label, t.n, t.pct, t.nps]) }}
         >
           <ul className="space-y-1">
@@ -74,6 +75,7 @@ export function VerbatimsPage({ meta }: { meta: Meta }) {
                     <span className="mr-auto">{t.label}</span>
                     <span className="tabular-nums">{t.pct}%</span>
                     <span className={`w-10 text-right text-xs tabular-nums ${themeTone(t.nps)}`}>
+                      <span className="sr-only">NPS </span>
                       {t.nps === null ? "–" : t.nps > 0 ? `+${t.nps}` : t.nps}
                     </span>
                   </span>
@@ -118,14 +120,16 @@ export function VerbatimsPage({ meta }: { meta: Meta }) {
               ))}
             </div>
           </div>
-          {data && (
-            <p className="muted mb-3 text-xs">
-              {shown.toLocaleString()} comment{shown === 1 ? "" : "s"}
-              {theme && ` about ${data.themes.find((t) => t.theme === theme)?.label.toLowerCase() ?? theme}`}
-              {q.trim() && ", best matches first"}
-              {shown > PAGE && ` · showing ${offset + 1}–${Math.min(offset + PAGE, shown)}`}
-            </p>
-          )}
+          <p role="status" className="muted mb-3 text-xs">
+            {data && (
+              <>
+                {shown.toLocaleString()} comment{shown === 1 ? "" : "s"}
+                {theme && ` about ${data.themes.find((t) => t.theme === theme)?.label.toLowerCase() ?? theme}`}
+                {q.trim() && ", best matches first"}
+                {shown > PAGE && ` · showing ${offset + 1}–${Math.min(offset + PAGE, shown)}`}
+              </>
+            )}
+          </p>
           {data && data.items.length === 0 && <p className="muted text-sm">No comments match.</p>}
           <div className="space-y-4">
             {(data?.items ?? []).map((item) => (
@@ -155,8 +159,8 @@ export function VerbatimsPage({ meta }: { meta: Meta }) {
 
 /** Green for a theme mentioned by happy owners, orange by unhappy ones. */
 function themeTone(nps: number | null): string {
-  if (nps === null) return "muted";
+  if (nps === null) return "text-slate-600 dark:text-zinc-400";
   if (nps >= 30) return "text-emerald-700 dark:text-emerald-400";
   if (nps < 0) return "text-orange-700 dark:text-orange-400";
-  return "muted";
+  return "text-slate-600 dark:text-zinc-400";
 }

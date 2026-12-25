@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { API_BASE } from "../api";
 import { useAuth } from "../auth";
+import { useDocumentTitle, usePageTitle } from "../pages";
 import { linkProps, useLocation } from "../router";
 import { toggleTheme, useDark } from "../theme";
 import { CommandPalette, PaletteButton } from "./CommandPalette";
@@ -25,6 +26,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { logout } = useAuth();
   const { path, params } = useLocation();
   const dark = useDark();
+  const title = usePageTitle();
+  useDocumentTitle(title);
+
+  // A new page loads without a reload, so nothing would tell a screen reader
+  // about it, and the link that was pressed may be gone. Move focus to the page.
+  const main = useRef<HTMLElement>(null);
+  const shownPath = useRef(path);
+  useEffect(() => {
+    if (shownPath.current === path) return;
+    shownPath.current = path;
+    main.current?.focus({ preventScroll: true });
+  }, [path]);
+
   // Carry the filters between pages, so "Brands" shows the same people.
   const keep = (to: string) => {
     const filters = new URLSearchParams();
@@ -46,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       Skip to content
     </a>
     <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-4 print:max-w-none print:p-0">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+      <header className="relative flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
         <a {...linkProps("/")} className="mr-auto flex items-center gap-2">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
           <span>
@@ -74,7 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-current={item.match(path) ? "page" : undefined}
               className={`whitespace-nowrap rounded-lg px-3 py-1.5 ${
                 item.match(path)
-                  ? "bg-indigo-600 text-white dark:bg-indigo-500"
+                  ? "bg-indigo-600 text-white"
                   : "text-slate-600 hover:bg-slate-200/60 dark:text-zinc-300 dark:hover:bg-zinc-800"
               }`}
             >
@@ -98,16 +112,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </nav>
       </header>
-      <main id="main" tabIndex={-1} className="space-y-4 outline-none">
+      <main id="main" ref={main} tabIndex={-1} aria-label={title} className="outline-none focus-visible:outline-none">
         {children}
       </main>
       <CommandPalette />
       <footer className="muted pb-4 pt-2 text-center text-xs print:hidden">
         All respondents and brands are generated. Built with Django REST Framework, Postgres, React and TypeScript.{" "}
-        <a {...linkProps("/about")} className="link">How it works</a> ·{" "}
-        <a {...linkProps("/data")} className="link">Data dictionary</a> ·{" "}
-        <a {...linkProps("/developers")} className="link">Use the API</a> ·{" "}
-        <a {...linkProps("/system")} className="link">System</a>
+        <a {...linkProps("/about")} className="link-inline">How it works</a> ·{" "}
+        <a {...linkProps("/data")} className="link-inline">Data dictionary</a> ·{" "}
+        <a {...linkProps("/developers")} className="link-inline">Use the API</a> ·{" "}
+        <a {...linkProps("/system")} className="link-inline">System</a>
       </footer>
     </div>
     </>

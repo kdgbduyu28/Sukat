@@ -66,7 +66,8 @@ function SharePanel({
         rows: rows.map((r) => [r.wave, label(r.value), r.share_pct, r.n, r.change ?? null, r.significant ? "yes" : ""]),
       }}
     >
-      {rows.length ? <ShareChart rows={rows} label={label} lines={lines} /> : <p className="muted text-sm">Nobody matches these filters.</p>}
+      {rows.length > 0 && <ShareChart rows={rows} label={label} lines={lines} />}
+      {result.data && rows.length === 0 && <p className="muted text-sm">Nobody matches these filters.</p>}
       {latest && (
         <>
           <h3 className="muted mt-3 text-xs font-semibold uppercase tracking-wide">{latest}, against the month before</h3>

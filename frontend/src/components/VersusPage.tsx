@@ -7,6 +7,7 @@ import type { BrandPage, Meta, NpsTrendRow, Switching } from "../types";
 import { FilterBar } from "./FilterBar";
 import { NpsTrendChart } from "./NpsTrendChart";
 import { Panel } from "./Panel";
+import { ScrollArea } from "./ScrollArea";
 
 /**
  * Two brands head to head: the same numbers as their brand pages, side by
@@ -36,6 +37,8 @@ export function VersusPage({ meta }: { meta: Meta }) {
   const name = (slug: string) => meta.brands.find((x) => x.slug === slug)?.name ?? slug;
   const colors = { [a]: theme.series[0], [b]: theme.series[1] };
   const loading = pageA.isFetching || pageB.isFetching;
+
+  const error = pageA.error ?? pageB.error;
 
   const cell = (current: string, preferred: string) =>
     switching.data?.cells.find((c) => c.current === current && c.preferred === preferred)?.value ?? null;
@@ -70,28 +73,22 @@ export function VersusPage({ meta }: { meta: Meta }) {
   );
   const nps = [...(pageA.data?.nps_trend.data ?? []), ...(pageB.data?.nps_trend.data ?? [])];
 
-  const BrandSelect = ({ which, value, other }: { which: "a" | "b"; value: string; other: string }) => (
-    <select
-      className="select text-base font-semibold"
-      aria-label={which === "a" ? "First brand" : "Second brand"}
-      value={value}
-      onChange={(e) => setParams({ [which]: e.target.value })}
-    >
-      {meta.brands.filter((x) => x.slug !== other).map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}
-    </select>
-  );
+  const trendTable = (column: string, rows: NpsTrendRow[]) => ({
+    columns: ["Wave", "Brand", column, "n", "Change", "Significant"],
+    rows: rows.map((r) => [r.wave, name(r.brand), r.nps, r.n, r.change ?? null, r.significant ? "yes" : ""]),
+  });
+  const empty = !loading && <p className="muted text-sm">Nobody matches these filters.</p>;
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="sr-only">Head to head</h1>
         <span className="inline-block h-3 w-3 rounded-full" style={{ background: colors[a] }} aria-hidden />
-        <BrandSelect which="a" value={a} other={b} />
+        <BrandSelect label="First brand" brands={meta.brands} value={a} other={b} onChange={(slug) => setParams({ a: slug })} />
         <button type="button" className="chip chip-off" onClick={() => setParams({ a: b, b: a })} aria-label="Swap brands">
           ⇄
         </button>
         <span className="inline-block h-3 w-3 rounded-full" style={{ background: colors[b] }} aria-hidden />
-        <BrandSelect which="b" value={b} other={a} />
+        <BrandSelect label="Second brand" brands={meta.brands} value={b} other={a} onChange={(slug) => setParams({ b: slug })} />
       </div>
       <FilterBar meta={meta} filters={filters} onChange={setFilters} />
 
@@ -101,43 +98,43 @@ export function VersusPage({ meta }: { meta: Meta }) {
           title="Scorecard"
           subtitle="Same filters for both. The two brands are rated by many of the same people, so gaps here aren't significance-tested."
           loading={loading || switching.isFetching}
-          error={pageA.error ?? pageB.error}
+          error={error ?? switching.error}
           table={{ columns: ["Measure", name(a), name(b)], rows: scorecard }}
         >
-          <div className="overflow-x-auto">
+          <ScrollArea label="Scorecard by brand" className="overflow-x-auto">
             <table className="w-full text-sm tabular-nums">
               <thead className="text-xs">
                 <tr>
-                  <th className="muted p-2 text-left font-medium">Measure</th>
-                  <th className="p-2 text-right font-semibold"><a {...linkProps(`/brands/${a}`)} className="hover:underline">{name(a)}</a></th>
-                  <th className="p-2 text-right font-semibold"><a {...linkProps(`/brands/${b}`)} className="hover:underline">{name(b)}</a></th>
+                  <th scope="col" className="muted p-2 text-left font-medium">Measure</th>
+                  <th scope="col" className="p-2 text-right font-semibold"><a {...linkProps(`/brands/${a}`)} className="hover:underline">{name(a)}</a></th>
+                  <th scope="col" className="p-2 text-right font-semibold"><a {...linkProps(`/brands/${b}`)} className="hover:underline">{name(b)}</a></th>
                 </tr>
               </thead>
               <tbody>
                 {scorecard.map(([measure, x, y]) => (
                   <tr key={measure} className="border-t border-slate-200 dark:border-zinc-800">
-                    <td className="p-2">{measure}</td>
+                    <th scope="row" className="p-2 text-left font-normal">{measure}</th>
                     <td className={`p-2 text-right ${better(x, y, measure) ? "font-semibold" : ""}`}>{x}</td>
                     <td className={`p-2 text-right ${better(y, x, measure) ? "font-semibold" : ""}`}>{y}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         </Panel>
 
-        <Panel title="Consideration by month" subtitle="% of people shown each brand who'd consider it" loading={loading}>
+        <Panel title="Consideration by month" subtitle="% of people shown each brand who'd consider it" loading={loading} error={error} table={trendTable("Consider %", consideration)}>
           {consideration.length ? (
-            <NpsTrendChart rows={consideration} brands={[a, b]} colors={colors} brandName={name} />
+            <NpsTrendChart rows={consideration} what="consideration by month" unit="%" brands={[a, b]} colors={colors} brandName={name} />
           ) : (
-            <p className="muted text-sm">Nobody matches these filters.</p>
+            empty
           )}
         </Panel>
-        <Panel title="NPS by month" subtitle="From each brand's own drivers" loading={loading}>
+        <Panel title="NPS by month" subtitle="From each brand's own drivers" loading={loading} error={error} table={trendTable("NPS", nps)}>
           {nps.length ? (
             <NpsTrendChart rows={nps} brands={[a, b]} colors={colors} brandName={name} />
           ) : (
-            <p className="muted text-sm">Nobody matches these filters.</p>
+            empty
           )}
         </Panel>
 
@@ -146,6 +143,7 @@ export function VersusPage({ meta }: { meta: Meta }) {
           title="Who drives them"
           subtitle="Share of each brand's drivers in each group"
           loading={loading}
+          error={error}
           table={{
             columns: ["Question", "Group", `${name(a)} %`, `${name(b)} %`, "Everyone %"],
             rows: (pageA.data?.profile.data ?? []).map((r) => {
@@ -157,17 +155,25 @@ export function VersusPage({ meta }: { meta: Meta }) {
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
             {DIMENSIONS.map((d) => (
               <div key={d.value}>
-                <h3 className="muted mb-1 text-xs font-semibold uppercase tracking-wide">{d.label}</h3>
+                <div className="mb-1 grid grid-cols-[1fr_3.5rem_3.5rem] items-end gap-2 text-xs">
+                  <h3 className="muted font-semibold uppercase tracking-wide">{d.label}</h3>
+                  {/* Which column is which, in words as well as colour. */}
+                  {[a, b].map((slug) => (
+                    <span key={slug} className="truncate border-b-2 text-right" style={{ borderColor: colors[slug] }} aria-hidden>
+                      {name(slug)}
+                    </span>
+                  ))}
+                </div>
                 <ul className="space-y-1 text-sm">
                   {(pageA.data?.profile.data ?? [])
                     .filter((r) => r.dimension === d.value)
                     .map((r) => {
                       const other = pageB.data?.profile.data.find((x) => x.dimension === r.dimension && x.segment === r.segment);
                       return (
-                        <li key={r.segment} className="grid grid-cols-[1fr_3rem_3rem] gap-2 tabular-nums">
+                        <li key={r.segment} className="grid grid-cols-[1fr_3.5rem_3.5rem] gap-2 tabular-nums">
                           <span className="truncate">{label(d.metaKey, r.segment)}</span>
-                          <span className="text-right" style={{ color: colors[a] }}>{r.drivers_pct}%</span>
-                          <span className="text-right" style={{ color: colors[b] }}>{other?.drivers_pct ?? "–"}%</span>
+                          <span className="text-right"><span className="sr-only">{name(a)} </span>{r.drivers_pct}%</span>
+                          <span className="text-right"><span className="sr-only">{name(b)} </span>{other?.drivers_pct ?? "–"}%</span>
                         </li>
                       );
                     })}
@@ -178,6 +184,16 @@ export function VersusPage({ meta }: { meta: Meta }) {
         </Panel>
       </div>
     </>
+  );
+}
+
+/** Outside the page component: defined inside it, every redraw would replace the menu and drop its focus. */
+function BrandSelect(props: { label: string; brands: Meta["brands"]; value: string; other: string; onChange: (slug: string) => void }) {
+  const { label, brands, value, other, onChange } = props;
+  return (
+    <select className="select text-base font-semibold" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      {brands.filter((x) => x.slug !== other).map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}
+    </select>
   );
 }
 

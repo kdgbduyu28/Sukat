@@ -3,6 +3,7 @@ import { apiDownload } from "../api";
 import { useAuth } from "../auth";
 import { useApi, type LabelFn } from "../hooks";
 import type { CursorPage, RespondentRow } from "../types";
+import { ScrollArea } from "./ScrollArea";
 
 /** API paths only: DRF's "next" links are absolute, but API_BASE is added by apiGet. */
 function toPath(url: string): string {
@@ -29,7 +30,7 @@ export function RespondentsTable({ query, label }: { query: string; label: Label
         token!,
         "sukat-respondents.csv",
       );
-      setExporting(truncated ? "Saved the newest 10,000 rows." : null);
+      setExporting(truncated ? "Saved the newest 10,000 rows." : "Saved.");
     } catch {
       setExporting("Export failed. Try again.");
     }
@@ -37,11 +38,10 @@ export function RespondentsTable({ query, label }: { query: string; label: Label
 
   const button = "rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-40 dark:border-zinc-700";
   return (
-    <section className="card">
+    <section className="card" aria-labelledby="respondents-heading">
       <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto font-semibold">Respondents</h2>
-        {isFetching && <span className="muted text-xs">Loading…</span>}
-        {exporting && <span className="muted text-xs">{exporting}</span>}
+        <h2 id="respondents-heading" className="mr-auto font-semibold">Respondents</h2>
+        <span role="status" className="muted text-xs">{exporting ?? (isFetching ? "Loading…" : "")}</span>
         <button type="button" onClick={exportCsv} className={button} title="Up to 10,000 rows">
           Export CSV
         </button>
@@ -53,14 +53,14 @@ export function RespondentsTable({ query, label }: { query: string; label: Label
         </button>
       </header>
       {error ? (
-        <p className="text-sm text-red-600 dark:text-red-400">Couldn't load respondents.</p>
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">Couldn't load respondents.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollArea label="Respondents table" className="overflow-x-auto">
           <table className="w-full whitespace-nowrap text-left text-sm">
             <thead className="muted text-xs uppercase">
               <tr>
                 {["ID", "Wave", "Age", "Gender", "Region", "Fuel", "Drives", "NPS", "Satisfaction"].map((h) => (
-                  <th key={h} className="py-1 pr-3 font-medium">{h}</th>
+                  <th key={h} scope="col" className="py-1 pr-3 font-medium">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -83,7 +83,7 @@ export function RespondentsTable({ query, label }: { query: string; label: Label
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       )}
     </section>
   );

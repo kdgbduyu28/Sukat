@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { firstError } from "../api";
 import { useMe, useSavedViews } from "../hooks";
 import { linkProps } from "../router";
@@ -32,6 +32,18 @@ export function SavedPage() {
   const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState<number | null>(null);
   const views = list.data ?? [];
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  /** The rename form is about to go: focus returns to the button that opened it. */
+  function stopEditing(id: number) {
+    setEditing(null);
+    document.getElementById(`rename-${id}`)?.focus();
+  }
+
+  function removeView(view: SavedView) {
+    if (!window.confirm(`Delete “${view.name}”?`)) return;
+    remove.mutate(view.id, { onSuccess: () => heading.current?.focus() }); // its row, and this button, are about to go
+  }
 
   async function copy(view: SavedView) {
     await navigator.clipboard?.writeText(new URL(href(view), window.location.origin).toString());
@@ -42,7 +54,7 @@ export function SavedPage() {
   return (
     <section className="card">
       <header className="mb-3">
-        <h1 className="text-lg font-semibold">Saved views</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-lg font-semibold">Saved views</h1>
         <p className="muted text-sm">
           Save any page with its filters from “☆ Save view”, then come back to it or share the link.
           {me.data?.visitor && me.data.expires_at && (
@@ -50,15 +62,17 @@ export function SavedPage() {
           )}
         </p>
       </header>
-      {list.isLoading && <p className="muted text-sm">Loading…</p>}
+      <span role="status" className="sr-only">{copied === null ? "" : "Link copied"}</span>
+      {list.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Couldn't load your saved views.</p>}
+      {list.isLoading && <p role="status" className="muted text-sm">Loading…</p>}
       {list.data && views.length === 0 && (
         <p className="muted text-sm">
-          Nothing saved yet. Open the <a {...linkProps("/")} className="link">dashboard</a>, pick some filters and press
+          Nothing saved yet. Open the <a {...linkProps("/")} className="link-inline">dashboard</a>, pick some filters and press
           “☆ Save view”.
         </p>
       )}
       {(rename.error || remove.error) && (
-        <p className="mb-2 text-sm text-red-600 dark:text-red-400">{firstError(rename.error ?? remove.error)}</p>
+        <p role="alert" className="mb-2 text-sm text-red-600 dark:text-red-400">{firstError(rename.error ?? remove.error)}</p>
       )}
       <ul className="divide-y divide-slate-100 dark:divide-zinc-800">
         {views.map((view) => (
@@ -68,12 +82,12 @@ export function SavedPage() {
                 className="mr-auto flex gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  rename.mutate({ id: view.id, name: draft }, { onSuccess: () => setEditing(null) });
+                  rename.mutate({ id: view.id, name: draft }, { onSuccess: () => stopEditing(view.id) });
                 }}
               >
-                <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={80} className="select" />
+                <input autoFocus aria-label="View name" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={80} className="select" />
                 <button type="submit" className="link text-sm">Save</button>
-                <button type="button" onClick={() => setEditing(null)} className="muted text-sm">Cancel</button>
+                <button type="button" onClick={() => stopEditing(view.id)} className="muted text-sm">Cancel</button>
               </form>
             ) : (
               <a {...linkProps(href(view))} className="mr-auto min-w-0">
@@ -85,14 +99,18 @@ export function SavedPage() {
               </a>
             )}
             <span className="flex gap-3 text-xs">
-              <button type="button" onClick={() => copy(view)} className="link">{copied === view.id ? "Copied" : "Copy link"}</button>
-              <button type="button" onClick={() => { setEditing(view.id); setDraft(view.name); }} className="link">Rename</button>
+              <button type="button" onClick={() => copy(view)} className="link">
+                {copied === view.id ? "Copied" : "Copy link"} <span className="sr-only">{view.name}</span>
+              </button>
+              <button id={`rename-${view.id}`} type="button" onClick={() => { setEditing(view.id); setDraft(view.name); }} className="link">
+                Rename <span className="sr-only">{view.name}</span>
+              </button>
               <button
                 type="button"
-                onClick={() => window.confirm(`Delete “${view.name}”?`) && remove.mutate(view.id)}
+                onClick={() => removeView(view)}
                 className="text-red-600 hover:underline dark:text-red-400"
               >
-                Delete
+                Delete <span className="sr-only">{view.name}</span>
               </button>
             </span>
           </li>

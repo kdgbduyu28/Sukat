@@ -4,6 +4,8 @@ import { linkProps } from "../router";
 import type { Meta, Switching, SwitchingCell } from "../types";
 import { FilterBar } from "./FilterBar";
 import { Panel } from "./Panel";
+import { ScrollArea } from "./ScrollArea";
+import { SignificantMark } from "./SignificantMark";
 import { UnderTheHood } from "./UnderTheHood";
 
 /**
@@ -55,22 +57,22 @@ export function SwitchingPage({ meta }: { meta: Meta }) {
         >
           {data && (
             <>
-              <div className="overflow-x-auto">
+              <ScrollArea label="Loyalty and switching table" className="overflow-x-auto">
                 <table className="w-full border-separate border-spacing-0 text-sm tabular-nums">
                   <thead>
                     <tr>
-                      <th className="muted sticky left-0 bg-white p-2 text-left text-xs font-medium dark:bg-zinc-900">
+                      <th scope="col" className="muted sticky left-0 bg-white p-2 text-left text-xs font-medium dark:bg-zinc-900">
                         Drives ↓ · prefers →
                       </th>
                       {data.brands.map((b) => (
-                        <th key={b.slug} className="muted min-w-[4rem] p-2 text-right text-xs font-medium">{b.name}</th>
+                        <th key={b.slug} scope="col" className="muted min-w-[4rem] p-2 text-right text-xs font-medium">{b.name}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {data.brands.map((r) => (
                       <tr key={r.slug}>
-                        <th className="sticky left-0 whitespace-nowrap bg-white p-2 text-left font-medium dark:bg-zinc-900">
+                        <th scope="row" className="sticky left-0 whitespace-nowrap bg-white p-2 text-left font-medium dark:bg-zinc-900">
                           <a {...linkProps(`/brands/${r.slug}`)} className="hover:underline">{r.name}</a>
                         </th>
                         {data.brands.map((c) => (
@@ -79,7 +81,7 @@ export function SwitchingPage({ meta }: { meta: Meta }) {
                       </tr>
                     ))}
                     <tr>
-                      <th className="sticky left-0 bg-white p-2 text-left font-semibold dark:bg-zinc-900">Everyone</th>
+                      <th scope="row" className="sticky left-0 bg-white p-2 text-left font-semibold dark:bg-zinc-900">Everyone</th>
                       {data.market.map((m) => (
                         <td key={m.brand} className="p-2 text-right font-semibold" title={`n=${m.n.toLocaleString()}`}>
                           {m.value ?? "–"}
@@ -89,7 +91,7 @@ export function SwitchingPage({ meta }: { meta: Meta }) {
                     </tr>
                   </tbody>
                 </table>
-              </div>
+              </ScrollArea>
               <p className="muted mt-2 text-xs">
                 Ringed cells are loyalty (owners who prefer their own brand).{" "}
                 <span className="text-emerald-700 dark:text-emerald-400">▲</span> /{" "}
@@ -101,7 +103,7 @@ export function SwitchingPage({ meta }: { meta: Meta }) {
           )}
         </Panel>
 
-        <Panel title="Loyalty ranking" subtitle="Owners who prefer their own brand" loading={matrix.isFetching}>
+        <Panel title="Loyalty ranking" subtitle="Owners who prefer their own brand" loading={matrix.isFetching} error={matrix.error}>
           <ol className="space-y-1.5 text-sm">
             {loyalty.map((row, i) => (
               <li key={row.brand} className="flex items-baseline gap-2 tabular-nums">
@@ -129,8 +131,8 @@ function MatrixCell({ cell, own, low, high }: { cell?: SwitchingCell; own: boole
       title={`n=${cell.n.toLocaleString()}${cell.low_base ? " (low base)" : ""}`}
     >
       {cell.value}%
-      {cell.sig === "higher" && <span className="text-emerald-700 dark:text-emerald-400"> ▲</span>}
-      {cell.sig === "lower" && <span className="text-orange-700 dark:text-orange-400"> ▼</span>}
+      <SignificantMark sig={cell.sig} />
+      {cell.low_base && <span className="sr-only"> (low base)</span>}
     </td>
   );
 }

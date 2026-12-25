@@ -1,8 +1,8 @@
 # Sukat: common commands. Run `make help` to list them.
-.PHONY: help db-init db-up db-down psql migrate seed seed-demo seed-small summaries bench api web test test-api test-web lint
+.PHONY: help db-init db-up db-down psql migrate seed seed-demo seed-small summaries bench api web test test-api test-web test-e2e lint
 
 help:
-	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 db-init: ## Create and start the local Postgres cluster (port 5434)
 	./scripts/pg.sh init
@@ -40,13 +40,18 @@ api: ## Run the Django API on :8000
 web: ## Run the React dashboard on :5173
 	cd frontend && npm run dev
 
-test: test-api test-web ## Run all tests
+test: test-api test-web ## Run the backend and frontend tests
 
 test-api:
 	cd backend && uv run pytest
 
 test-web:
 	cd frontend && npm test
+
+test-e2e: ## Browser and accessibility tests (own database, sukat_e2e)
+	./scripts/pg.sh psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'sukat_e2e'" | grep -q 1 \
+		|| ./scripts/pg.sh psql -c "CREATE DATABASE sukat_e2e"
+	cd frontend && npm run e2e
 
 lint: ## Lint backend and typecheck frontend
 	cd backend && uv run ruff check .

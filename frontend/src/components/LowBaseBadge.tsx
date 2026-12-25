@@ -30,6 +30,7 @@ export function SignificantBadge({ value, unit = "" }: { value: number; unit?: s
       {up ? "▲" : "▼"} {up ? "+" : ""}
       {value}
       {unit}
+      <span className="sr-only">, significant</span>
     </span>
   );
 }

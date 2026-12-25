@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { buildQuery, countActive, EMPTY_FILTERS } from "../filters";
 import { useApi, useDebounced } from "../hooks";
 import type { Audience, Filters, Meta, Option } from "../types";
@@ -63,6 +63,8 @@ function ChipGroup({
 /** Who to include. On phones it folds away behind a "Filters" button. */
 export function FilterBar({ meta, filters, onChange, title = "Filters", startClosed = false, showWeighting = true, showRolling = false }: Props) {
   const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  const section = useRef<HTMLElement>(null);
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const toggleIn = (key: ListKey) => (value: string) => set({ [key]: toggle(filters[key], value) } as Partial<Filters>);
   const brandOptions = meta.brands.map((b) => ({ value: b.slug, label: b.name }));
@@ -71,20 +73,26 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
   const body = open ? "block" : startClosed ? "hidden" : "hidden md:block";
 
   return (
-    <section className="card print:hidden">
+    <section ref={section} tabIndex={-1} aria-label={title} className="card outline-none focus-visible:outline-none print:hidden">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className={`flex items-center gap-2 text-sm font-semibold ${startClosed ? "" : "md:pointer-events-none"}`}
+          className={`flex items-center gap-2 text-sm font-semibold ${startClosed ? "" : "md:hidden"}`}
           aria-expanded={open}
+          aria-controls={bodyId}
         >
-          <span className={startClosed ? "" : "md:hidden"} aria-hidden>{open ? "▾" : "▸"}</span>
+          <span aria-hidden>{open ? "▾" : "▸"}</span>
           {title}
-          {active > 0 && (
-            <span className="rounded-full bg-indigo-600 px-2 text-xs text-white dark:bg-indigo-500">{active}</span>
-          )}
+          <ActiveCount n={active} />
         </button>
+        {/* On larger screens the filters are always open, so there's nothing to press. */}
+        {!startClosed && (
+          <h2 className="hidden items-center gap-2 text-sm font-semibold md:flex">
+            {title}
+            <ActiveCount n={active} />
+          </h2>
+        )}
         <label className="muted text-xs font-medium uppercase tracking-wide">
           From
           <select
@@ -134,7 +142,10 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
         {active > 0 && (
           <button
             type="button"
-            onClick={() => onChange({ ...EMPTY_FILTERS, weighted: filters.weighted, rolling: filters.rolling, confidence: filters.confidence })}
+            onClick={() => {
+              onChange({ ...EMPTY_FILTERS, weighted: filters.weighted, rolling: filters.rolling, confidence: filters.confidence });
+              section.current?.focus({ preventScroll: true }); // this button is about to go
+            }}
             className="link ml-auto text-sm"
           >
             Clear all
@@ -142,7 +153,7 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
         )}
       </div>
       {showWeighting && active > 0 && <AudienceLine filters={filters} />}
-      <div className={`${body} mt-3 space-y-3`}>
+      <div id={bodyId} className={`${body} mt-3 space-y-3`}>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <ChipGroup label="Age" options={meta.age_bands} selected={filters.ageBands} onToggle={toggleIn("ageBands")} />
           <ChipGroup label="Gender" options={meta.genders} selected={filters.genders} onToggle={toggleIn("genders")} />
@@ -157,6 +168,16 @@ export function FilterBar({ meta, filters, onChange, title = "Filters", startClo
         />
       </div>
     </section>
+  );
+}
+
+function ActiveCount({ n }: { n: number }) {
+  if (n === 0) return null;
+  return (
+    <span className="rounded-full bg-indigo-600 px-2 text-xs text-white">
+      {n}
+      <span className="sr-only"> active</span>
+    </span>
   );
 }
 
@@ -200,6 +221,7 @@ function AudienceLine({ filters }: { filters: Filters }) {
     value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : `${Math.round(value / 1000)}k`;
   return (
     <p
+      role="status"
       className="muted mt-2 text-xs"
       title={`Weighted share of everyone surveyed in the same months, applied to an illustrative ${millions(population)} UK motorists.`}
     >

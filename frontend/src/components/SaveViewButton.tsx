@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { firstError } from "../api";
 import { useSavedViews } from "../hooks";
 import { linkProps, useLocation } from "../router";
@@ -10,6 +10,17 @@ export function SaveViewButton() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+
+  /** The form is about to go, so focus returns to the button that opened it. */
+  function close() {
+    setOpen(false);
+    button.current?.focus();
+  }
+
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key === "Escape" && open) close();
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -17,7 +28,7 @@ export function SaveViewButton() {
       { name, path, query: params.toString() },
       {
         onSuccess: () => {
-          setOpen(false);
+          close();
           setName("");
           setSaved(true);
           setTimeout(() => setSaved(false), 2500);
@@ -27,8 +38,10 @@ export function SaveViewButton() {
   }
 
   return (
-    <div className="relative print:hidden">
+    <div className="relative print:hidden" onKeyDown={closeOnEscape}>
+      <span role="status" className="sr-only">{saved ? "View saved" : ""}</span>
       <button
+        ref={button}
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-200/60 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -49,7 +62,7 @@ export function SaveViewButton() {
               className="select mt-1 w-full px-3 py-2"
             />
           </label>
-          {save.error && <p className="text-xs text-red-600 dark:text-red-400">{firstError(save.error)}</p>}
+          {save.error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{firstError(save.error)}</p>}
           <div className="flex items-center gap-2">
             <button
               type="submit"

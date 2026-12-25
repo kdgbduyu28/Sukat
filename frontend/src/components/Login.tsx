@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { demoLogin, login } from "../api";
 import { useAuth } from "../auth";
+import { useDocumentTitle } from "../pages";
 import { linkProps } from "../router";
 
 export function Login() {
+  useDocumentTitle("Sign in");
   const { setToken } = useAuth();
   const [username, setUsername] = useState("demo");
   const [password, setPassword] = useState("");
@@ -38,7 +40,7 @@ export function Login() {
           <p className="muted mt-2 text-sm">
             Survey insights for UK car buyers: brand funnels, NPS trends and segment comparisons over a
             Django REST API. All data is generated.{" "}
-            <a {...linkProps("/about")} className="link">How it works</a>
+            <a {...linkProps("/about")} className="link-inline">How it works</a>
           </p>
         </div>
         <button
@@ -50,9 +52,9 @@ export function Login() {
           {busy === "demo" ? "Opening the demo…" : "Try the demo"}
         </button>
         {busy === "demo" && (
-          <p className="muted text-center text-xs">The free server sleeps when idle; the first visit can take up to a minute.</p>
+          <p role="status" className="muted text-center text-xs">The free server sleeps when idle; the first visit can take up to a minute.</p>
         )}
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <details className="text-sm">
           <summary className="muted cursor-pointer">Sign in with an account</summary>
           <form onSubmit={submit} className="mt-3 space-y-3">

@@ -20,7 +20,7 @@ export function MoversPanel({ query }: { query: string }) {
       error={result.error}
       table={
         data && {
-          columns: ["Brand", "Consider now %", "Change (pts)", "Significant", "NPS now", "NPS change", "Significant"],
+          columns: ["Brand", "Consider now %", "Consider change (pts)", "Consider significant", "NPS now", "NPS change", "NPS significant"],
           rows: data.data.map((r) => [
             r.name, r.a.considered_pct, r.consider_diff, r.consider_significant ? "yes" : "",
             r.a.nps, r.nps_diff, r.nps_significant ? "yes" : "",
