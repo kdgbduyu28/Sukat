@@ -11,7 +11,7 @@ test("a brand page shows its big change, a rival, an alert switch and notes", as
 
   const nps = panel(page, "NPS by month");
   await nps.getByLabel("Compare with another brand").selectOption("lumen");
-  await expect(nps.getByRole("img")).toHaveAccessibleName(/Velora: .* Lumen: /);
+  await expect(nps.getByRole("img", { name: /chart/i })).toHaveAccessibleName(/Velora: .* Lumen: /);
   await nps.getByRole("button", { name: "Show NPS by month as a table" }).click();
   await expect(nps.getByRole("cell", { name: "Lumen" }).first()).toBeVisible();
 
@@ -35,7 +35,7 @@ test("two groups are compared, from a ready-made pair or by hand", async ({ page
   await preset.click();
   await expect(preset).toHaveAttribute("aria-pressed", "true");
   await expectLoaded(page);
-  await expect(panel(page, "Consideration, A against B").getByRole("img")).toHaveAccessibleName(/Lumen: [\d.]+% against [\d.]+%/);
+  await expect(panel(page, "Consideration, A against B").getByRole("img", { name: /chart/i })).toHaveAccessibleName(/Lumen: [\d.]+% against [\d.]+%/);
 
   const edit = page.getByRole("button", { name: /^Edit Group A/ });
   await expect(edit).toHaveAttribute("aria-expanded", "false");

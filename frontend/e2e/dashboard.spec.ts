@@ -6,11 +6,11 @@ test.beforeEach(({ page }) => signIn(page));
 test("the dashboard opens with every chart described in words", async ({ page }) => {
   await open(page, "/", "Dashboard");
   const value = String.raw`-?[\d.]+ in 2024-12, -?[\d.]+ in 2026-11\.`;
-  await expect(panel(page, "NPS by month").getByRole("img")).toHaveAccessibleName(
+  await expect(panel(page, "NPS by month").getByRole("img", { name: /chart/i })).toHaveAccessibleName(
     new RegExp(`^Line chart, NPS by month\\. Arden: ${value} Velora: ${value} Calder: ${value}$`),
   );
-  await expect(panel(page, "Breakdown").getByRole("img")).toHaveAccessibleName(/would consider it, by age\. 18–24: [\d.]+%/);
-  await expect(panel(page, "Brand funnel").getByRole("img")).toHaveAccessibleName(/Velora: [\d.]+% aware, [\d.]+% would consider/);
+  await expect(panel(page, "Breakdown").getByRole("img", { name: /chart/i })).toHaveAccessibleName(/would consider it, by age\. 18–24: [\d.]+%/);
+  await expect(panel(page, "Brand funnel").getByRole("img", { name: /chart/i })).toHaveAccessibleName(/Velora: [\d.]+% aware, [\d.]+% would consider/);
 });
 
 test("a filter narrows the page, lives in the address and can be cleared", async ({ page }) => {
@@ -37,7 +37,7 @@ test("changing the question redraws the breakdown, as a chart, a table and a CSV
   const breakdown = panel(page, "Breakdown");
   await breakdown.getByLabel("Split by").selectOption("region");
   await expect(page).toHaveURL(/by=region/);
-  await expect(breakdown.getByRole("img")).toHaveAccessibleName(/by region\..* London: /);
+  await expect(breakdown.getByRole("img", { name: /chart/i })).toHaveAccessibleName(/by region\..* London: /);
 
   await breakdown.getByRole("button", { name: "Show Breakdown as a table" }).click();
   const table = breakdown.getByRole("region", { name: "Breakdown table" });
@@ -60,11 +60,11 @@ test("brands come off and go on the trend chart", async ({ page }) => {
   await open(page, "/", "Dashboard");
   const trend = panel(page, "NPS by month");
   await trend.getByRole("button", { name: /^Arden.*remove from chart/ }).click();
-  await expect(trend.getByRole("img")).not.toHaveAccessibleName(/Arden:/);
+  await expect(trend.getByRole("img", { name: /chart/i })).not.toHaveAccessibleName(/Arden:/);
   const add = trend.getByLabel("Add a brand to the chart");
   await expect(add).toBeFocused();
   await add.selectOption("lumen");
-  await expect(trend.getByRole("img")).toHaveAccessibleName(/Lumen: -?\d/);
+  await expect(trend.getByRole("img", { name: /chart/i })).toHaveAccessibleName(/Lumen: -?\d/);
 });
 
 test("the funnel's table reaches a brand page from the keyboard", async ({ page }) => {
@@ -98,7 +98,7 @@ test("a panel that fails says so, and the others still draw", async ({ page }) =
   );
   await open(page, "/", "Dashboard");
   await expect(panel(page, "Brand funnel").getByRole("alert")).toContainText("Couldn't load this panel.");
-  await expect(panel(page, "NPS by month").getByRole("img")).toBeVisible();
+  await expect(panel(page, "NPS by month").getByRole("img", { name: /chart/i })).toBeVisible();
 });
 
 test("nobody matching isn't claimed before the answer arrives", async ({ page }) => {
@@ -113,7 +113,7 @@ test("nobody matching isn't claimed before the answer arrives", async ({ page })
   await expect(funnel.getByRole("status")).toHaveText("Updating…");
   await expect(funnel.getByText("Nobody matches these filters.")).toHaveCount(0);
   answer();
-  await expect(funnel.getByRole("img")).toBeVisible();
+  await expect(funnel.getByRole("img", { name: /chart/i })).toBeVisible();
 });
 
 test("an API that's down is announced", async ({ page }) => {
