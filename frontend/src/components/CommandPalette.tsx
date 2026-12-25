@@ -62,12 +62,21 @@ export function CommandPalette() {
   }, []);
 
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setActive(0);
-      setTimeout(() => input.current?.focus(), 0);
-    }
+    if (!open) return;
+    setQuery("");
+    setActive(0);
+    const before = document.activeElement;
+    input.current?.focus();
+    // Closing gives focus back to wherever it was.
+    return () => {
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
+    };
   }, [open]);
+
+  // The list scrolls, so keep the option the arrow keys are on in sight.
+  useEffect(() => {
+    if (open) document.getElementById(`palette-${active}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, active]);
 
   const items = useMemo(() => {
     const all: Item[] = [
@@ -88,6 +97,7 @@ export function CommandPalette() {
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "Escape") setOpen(false);
+    else if (event.key === "Tab") event.preventDefault(); // the search box is the dialog's only stop
     else if (event.key === "ArrowDown") {
       event.preventDefault();
       setActive((i) => Math.min(i + 1, items.length - 1));
@@ -111,13 +121,18 @@ export function CommandPalette() {
             setActive(0);
           }}
           placeholder="Go to a page, brand or saved view…"
+          role="combobox"
           aria-label="Search"
+          aria-autocomplete="list"
+          aria-expanded={items.length > 0}
           aria-controls="palette-results"
           aria-activedescendant={items[active] ? `palette-${active}` : undefined}
           className="w-full rounded-t-xl border-b border-slate-200 bg-transparent px-4 py-3 outline-none dark:border-zinc-800"
         />
-        <ul id="palette-results" role="listbox" className="max-h-80 overflow-auto py-1">
-          {items.length === 0 && <li className="muted px-4 py-3 text-sm">Nothing matches.</li>}
+        <p role="status" className={items.length === 0 ? "muted px-4 py-3 text-sm" : "sr-only"}>
+          {items.length === 0 ? "Nothing matches." : `${items.length} result${items.length === 1 ? "" : "s"}`}
+        </p>
+        <ul id="palette-results" role="listbox" aria-label="Results" hidden={items.length === 0} className="max-h-80 overflow-auto py-1">
           {items.map((item, i) => (
             <li
               key={`${item.hint}-${item.to}`}
@@ -127,7 +142,7 @@ export function CommandPalette() {
               onMouseEnter={() => setActive(i)}
               onClick={() => go(item)}
               className={`flex cursor-pointer items-center gap-3 px-4 py-2 text-sm ${
-                i === active ? "bg-indigo-600 text-white dark:bg-indigo-500" : ""
+                i === active ? "bg-indigo-600 text-white" : ""
               }`}
             >
               <span className="mr-auto">{item.label}</span>
@@ -150,7 +165,7 @@ export function PaletteButton() {
       className="muted hidden items-center gap-2 rounded-lg border border-slate-300 px-2.5 py-1 text-xs hover:border-slate-400 dark:border-zinc-700 sm:flex"
     >
       Go to…
-      <kbd className="rounded bg-slate-100 px-1 font-sans dark:bg-zinc-800">{mac ? "⌘" : "Ctrl"} K</kbd>
+      <kbd className="rounded bg-slate-100 px-1 font-sans text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">{mac ? "⌘" : "Ctrl"} K</kbd>
     </button>
   );
 }

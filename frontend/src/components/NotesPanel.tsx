@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { firstError } from "../api";
 import type { useAnnotations } from "../hooks";
 import { Panel } from "./Panel";
@@ -20,6 +20,7 @@ export function NotesPanel({ name, slug, waves, notes }: Props) {
   const [text, setText] = useState("");
   const [everyBrand, setEveryBrand] = useState(false);
   const { add, remove } = notes;
+  const input = useRef<HTMLInputElement>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -47,7 +48,7 @@ export function NotesPanel({ name, slug, waves, notes }: Props) {
               </span>
               <button
                 type="button"
-                onClick={() => remove.mutate(note.id)}
+                onClick={() => remove.mutate(note.id, { onSuccess: () => input.current?.focus() })}
                 className="link text-xs print:hidden"
                 aria-label={`Delete note: ${note.text}`}
               >
@@ -62,6 +63,7 @@ export function NotesPanel({ name, slug, waves, notes }: Props) {
           {[...waves].reverse().map((w) => <option key={w} value={w}>{w}</option>)}
         </select>
         <input
+          ref={input}
           className="select min-w-0 flex-1"
           placeholder={`What happened at ${name}?`}
           aria-label="Note"
@@ -77,7 +79,9 @@ export function NotesPanel({ name, slug, waves, notes }: Props) {
           Add note
         </button>
       </form>
-      {add.error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{firstError(add.error)}</p>}
+      {(add.error || remove.error) && (
+        <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{firstError(add.error ?? remove.error)}</p>
+      )}
     </Panel>
   );
 }
