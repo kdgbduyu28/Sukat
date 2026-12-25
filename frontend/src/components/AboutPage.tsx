@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import { API_BASE } from "../api";
+import { useDocumentTitle } from "../pages";
 import { linkProps } from "../router";
 
 const REPO = "https://github.com/kdgbduyu28/Sukat";
 
 /** How Sukat works, for visitors: public, no sign-in needed. */
 export function AboutPage() {
+  useDocumentTitle("How it works");
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">
+    <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">
       <header className="flex items-center gap-3">
         <a {...linkProps("/")} className="mr-auto flex items-center gap-2">
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
@@ -145,7 +147,7 @@ export function AboutPage() {
           <a href={`${API_BASE}/api/docs/`} className="link" target="_blank" rel="noreferrer">API docs ↗</a>
         </p>
       </Section>
-    </div>
+    </main>
   );
 }
 
